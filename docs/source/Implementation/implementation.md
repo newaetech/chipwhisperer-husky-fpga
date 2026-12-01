@@ -96,3 +96,7 @@ done, both in simulation and on-target, as explained in the
 [testing](../Testing/testing) chapter.
 
 
+## Testing
+If you've generated your own Husky bitfile, the next thing you should do is
+[test it](../Testing/testing).
+
