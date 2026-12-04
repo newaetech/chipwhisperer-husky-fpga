@@ -42,6 +42,7 @@ THRESHOLD=0
 VERBOSE=0
 COCOTB_LOG_LEVEL=INFO
 NUM_CAPTURES=3
+ADC_RES=0
 LA_CAPTURE=1
 TRACE_CAPTURE=1
 ADC_CAPTURE=1
@@ -54,10 +55,12 @@ VIVADO_VERSION=2020.2
 VARIANT=REGULAR
 SAD=SAD
 EMODE=0
-INTERVAL_MATCHING=0
+INTERVAL_MATCHING=1
 SAD_COUNTER_WIDTH=12
 FIFO_TYPE=NOXILINXFIFO
 NUM_TRIGGERS=4
+BB_PATTERN_DEPTH=256
+BB_SAVE_DEPTH=32
 COUNTER_WIDTH=16
 COCOTB_LOG_LEVEL=INFO
 
@@ -65,6 +68,7 @@ all: compile run
 all_edge: compile_edge run
 all_trigger_sequencer: compile_trigger_sequencer run_trigger_sequencer
 all_sad_coco: compile_sad_coco run_sad_coco
+all_hw_bb_coco: compile_hw_bb_coco run_hw_bb_coco
 coco: compile_coco run_coco
 
 ifeq ($(VIVADO_PATH),)
@@ -177,17 +181,40 @@ compile_sad_coco:
 	../hdl/sad_x2_slowclock.v \
 	../hdl/sad_x4_slowclock.v \
 	../hdl/usb_reg_main.v \
+	../fpga-common/hdl/async_resetFFstyle2.v \
 	../fpga-common/hdl/fifo_async.v \
 	../fpga-common/hdl/cdc_pulse.v \
 	../fpga-common/hdl/cdc_simple.v \
 	sad_cocowrapper.v \
 
+compile_hw_bb_coco:
+	iverilog -g2005-sv \
+	-gsupported-assertions \
+	-s hw_bb_cocowrapper \
+	-Wportbind \
+	-Wselect-range \
+	-DCOCOTB_SIM=1 \
+	-D$(SAD) \
+	-DINTERVAL_MATCHING=$(INTERVAL_MATCHING) \
+	-I../hdl \
+	-P hw_bb_cocowrapper.pDUMP=$(DUMP) \
+	-P hw_bb_cocowrapper.pPATTERN_DEPTH=$(BB_PATTERN_DEPTH) \
+	-P hw_bb_cocowrapper.pSAVE_DEPTH=$(BB_SAVE_DEPTH) \
+	-o $(EXEFILE) \
+	../hdl/hw_bb_trig.v \
+	../hdl/hw_bb_wrapper.v \
+	../hdl/usb_reg_main.v \
+	../fpga-common/hdl/fifo_async.v \
+	../fpga-common/hdl/cdc_pulse.v \
+	../fpga-common/hdl/async_resetFFstyle2.v \
+	hw_bb_cocowrapper.v \
 
 compile:
 	iverilog -ccmdfile \
 	-y/$(VIVADO_PATH)/$(VIVADO_VERSION)/ids_lite/ISE/verilog/src/unisims/ \
 	-g2005-sv \
 	-gsupported-assertions \
+	-s glbl \
 	-I../hdl \
 	-I../tracewhisperer/hdl/ \
 	-Wportbind \
@@ -199,6 +226,7 @@ compile:
 	-DTRACE \
 	-D$(VARIANT) \
 	-D$(FIFO_TYPE) \
+	-DNOXILINXFIFO \
 	-I../tracewhisperer/hdl/ \
 	-P cwhusky_tb.pADC_LOW_RES=$(ADC_LOW_RES) \
 	-P cwhusky_tb.pSLOW_ADC=$(SLOW_ADC) \
@@ -253,6 +281,7 @@ compile_coco:
 	-DCOCOTB_SIM=1 \
 	-P $(TOP).pDUMP=$(DUMP) \
 	-o $(EXEFILE) \
+	$(EXTRA) \
 	../hdl/$(TOP).v \
 
 
@@ -278,7 +307,7 @@ nofifo:
 	cwhusky_tb.v 
 
 lint:
-	verilator --lint-only -Wall \
+	verilator --lint-only -Wall --no-timing \
 	--error-limit 0 \
 	-Wno-PINCONNECTEMPTY \
 	-Wno-ASSIGNDLY \
@@ -294,6 +323,7 @@ lint:
 	-DTRACE \
 	-D$(VARIANT) \
 	-D$(SAD) \
+	-DINTERVAL_MATCHING=$(INTERVAL_MATCHING) \
 	--top-module cwhusky_top \
 	2>&1 | tee lint.out \
 
@@ -358,6 +388,7 @@ run_coco:
 	PRO=$(PRO) \
 	CW310=$(CW310) \
 	NUM_CAPTURES=$(NUM_CAPTURES) \
+	ADC_RES=$(ADC_RES) \
 	LA_CAPTURE=$(LA_CAPTURE) \
 	TRACE_CAPTURE=$(TRACE_CAPTURE) \
 	ADC_CAPTURE=$(ADC_CAPTURE) \
@@ -392,6 +423,17 @@ run_sad_coco:
 	TOPLEVEL=sad_cocowrapper \
 	TOPLEVEL_LANG=verilog \
 	MODULE=test_sad \
+	COCOTB_LOG_LEVEL=$(COCOTB_LOG_LEVEL) \
+	LIBPYTHON_LOC=$(shell cocotb-config --libpython) \
+	vvp -M $(shell cocotb-config --lib-dir) \
+	-m $(shell cocotb-config --lib-name vpi icarus) \
+	-l$(LOGFILE) $(EXEFILE) -$(WAVEFORMAT) \
+
+run_hw_bb_coco:
+	COCOTB_RESOLVE_X=RANDOM \
+	TOPLEVEL=hw_bb_cocowrapper \
+	TOPLEVEL_LANG=verilog \
+	MODULE=test_hw_bb \
 	COCOTB_LOG_LEVEL=$(COCOTB_LOG_LEVEL) \
 	LIBPYTHON_LOC=$(shell cocotb-config --libpython) \
 	vvp -M $(shell cocotb-config --lib-dir) \

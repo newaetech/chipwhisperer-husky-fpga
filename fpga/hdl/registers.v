@@ -254,7 +254,6 @@ Note: some register bitfields are defined in reg_clockglitch.v and reg_chipwhisp
 `define CLOCKGLITCH_OFFSET      25
 `define OFFSET_ADDR             26
 `define FIFO_CONFIG             27
-`define RESET                   28
 `define ADC_LOW_RES             29
 
 `define DRP_ADDR                30
@@ -278,7 +277,6 @@ Note: some register bitfields are defined in reg_clockglitch.v and reg_chipwhisp
 `define FIFO_STAT               44
 `define NO_CLIP_ERRORS          45
 `define DEBUG_FIFO_READS        46
-`define DEBUG_FIFO_READS_FREEZE 47
 `define CLKGEN_POWERDOWN        48
 
 `define CLOCKGLITCH_POWERDOWN   49
@@ -320,11 +318,15 @@ Note: some register bitfields are defined in reg_clockglitch.v and reg_chipwhisp
 
 `define EXTCLK_MONITOR          82
 
-`define USERIO_CW_DRIVEN        86
-`define USERIO_DEBUG_DRIVEN     87
+`define USERIO_CONFIG           57
 `define USERIO_DRIVE_DATA       88
-`define USERIO_READ             97
-`define USERIO_DEBUG_SELECT     109
+`define USERIO_DRP_ADDR         107
+`define USERIO_DRP_DATA         126
+`define USERIO_DRP_RESET        127
+
+`define BB_TRIG_CTRL_STAT       58
+`define BB_TRIG_DATA            83
+`define BB_TRIG_SELECT          84
 
 `define CAPTURE_DONE            89
 
@@ -333,7 +335,6 @@ Note: some register bitfields are defined in reg_clockglitch.v and reg_chipwhisp
 `define SEGMENT_CYCLE_COUNTER_EN 92
 
 `define MAX_SAMPLES_ADDR        93
-`define MAX_SEGMENT_SAMPLES_ADDR 94
 
 `define EXTERNAL_CLOCK          95
 `define COMPONENTS_EXIST        96
@@ -363,6 +364,8 @@ Note: some register bitfields are defined in reg_clockglitch.v and reg_chipwhisp
 `define SEQ_TRIGGERS_MINMAX     22
 `define SEQ_TRIGGERS_UART_EDGE_CHOOSER 23
 
+`define REG_SAM3U_WR_DEBUG      121
+
 `define REG_DDR3_STAT           114
 `define REG_DDR3_TEST_LOOPS     115
 `define REG_XO_EN               117
@@ -380,16 +383,16 @@ Note: some register bitfields are defined in reg_clockglitch.v and reg_chipwhisp
 `define REG_DDR_START_READ      125
 
 // list of holes in the register address space (to be used for new features):
-//`define UNUSED_ADDRESS 57
-//`define UNUSED_ADDRESS 58
+//`define UNUSED_ADDRESS 28
+//`define UNUSED_ADDRESS 47
 //`define UNUSED_ADDRESS 70
-//`define UNUSED_ADDRESS 83
-//`define UNUSED_ADDRESS 84
 //`define UNUSED_ADDRESS 85
 //`define UNUSED_ADDRESS 106
-//`define UNUSED_ADDRESS 107
-//`define UNUSED_ADDRESS 126
-//`define UNUSED_ADDRESS 127
+//`define UNUSED_ADDRESS 94
+//`define UNUSED_ADDRESS 97
+//`define UNUSED_ADDRESS 86
+//`define UNUSED_ADDRESS 87
+//`define UNUSED_ADDRESS 109
 
 `define REGISTER_VERSION 2
 

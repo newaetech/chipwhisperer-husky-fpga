@@ -12,9 +12,11 @@
 ../hdl/trigger_sequencer.v
 ../hdl/usb_reg_main.v
 ../hdl/fifo_top_husky.v
-../hdl/semipro_slow_fifo.v
+../hdl/fast_fifo_wrapper.v
+../hdl/slow_fifo_wrapper.v
 ../hdl/reg_clockglitch.v
 ../hdl/cwhusky_top.v
+../hdl/cwhusky_fifoonly.v
 ../hdl/openadc_interface.v
 ../hdl/clock_managment_advanced.v
 ../hdl/reg_husky_adc.v
@@ -23,6 +25,7 @@
 ../hdl/slow_debug.v
 ../hdl/reg_la.v
 ../hdl/userio.v
+../hdl/hw_bb_trig.v
 ../hdl/sad_group_trigger.v
 ../hdl/esad.v
 ../hdl/sad.v
@@ -31,11 +34,13 @@
 ../hdl/sad_x2.v
 ../hdl/edge_trigger.v
 ../hdl/trigger_pulse_cdc.v
+../hdl/trigger_cdc.v
 ../fpga-common/hdl/cdc_pulse.v
 ../fpga-common/hdl/cdc_bus.v
 ../fpga-common/hdl/cdc_simple.v
 ../fpga-common/hdl/fifo_async.v
 ../fpga-common/hdl/fifo_sync.v
+../fpga-common/hdl/async_resetFFstyle2.v
 ../tracewhisperer/hdl/trace_top.v
 ../tracewhisperer/hdl/reg_trace.v
 ../tracewhisperer/hdl/fe_capture_trace.v

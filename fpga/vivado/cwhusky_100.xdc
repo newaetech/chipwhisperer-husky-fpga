@@ -22,6 +22,7 @@ set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets {USERIO_CLK_IBUF}]
 set_property CLOCK_DEDICATED_ROUTE ANY_CMT_COLUMN [get_nets U_trace_top/fe_clk_pre]
 set_property CLOCK_DEDICATED_ROUTE FALSE [get_nets {U_trace_top/U_trace_clock_drp/SR[0]}]
 set_property CLOCK_DEDICATED_ROUTE BACKBONE [get_nets reg_clockglitch/U_clockglitch/glitch_mmcm1_clk_out]
+#set_property CLOCK_DEDICATED_ROUTE ANY_CMT_COLUMN [get_nets reg_clockglitch/U_clockglitch/glitch_mmcm2_clk_out]
 set_property CLOCK_DEDICATED_ROUTE ANY_CMT_COLUMN [get_nets U_trace_top/trace_clk_selected]
 
 set_case_analysis 1 [get_pins reg_clockglitch/sourceclk_mux1/S]
@@ -79,8 +80,8 @@ set_clock_groups -asynchronous \
                  -group [get_clocks pll_fpga_clk]
 
 set_clock_groups -asynchronous \
-                 -group [get_clocks pll_fpga_clk] \
-                 -group [get_clocks glitch_mmcm1_clk_out*]
+                 -group [get_clocks {pll_fpga_clk target_hs1}] \
+                 -group [get_clocks {glitch_mmcm1_clk_out* glitch_mmcm2_clk_out*}]
 
 set_clock_groups -asynchronous \
                  -group [get_clocks {clk_usb target_hs1 AUXIO} ] \
@@ -112,7 +113,7 @@ set_clock_groups -asynchronous \
 
 set_clock_groups -asynchronous \
                  -group [get_clocks TRACECLOCK ] \
-                 -group [get_clocks {clk_usb AUXIO observer_clk* target_hs1 fe_clk}]
+                 -group [get_clocks {clk_usb AUXIO observer_clk* target_hs1 fe_clk ADC_clk_fb}]
 
 set_clock_groups -asynchronous \
                  -group [get_clocks fe_clk ] \
@@ -266,8 +267,11 @@ set_input_delay -clock clk_usb 4.000 [get_ports USB_ALEn]
 set_input_delay -clock clk_usb 4.000 [get_ports USB_CEn]
 set_input_delay -clock clk_usb 4.000 [get_ports USB_RDn]
 set_input_delay -clock clk_usb 4.000 [get_ports USB_WRn]
-set_input_delay -clock clk_usb 4.000 [get_ports USB_Data]
 set_input_delay -clock clk_usb 4.000 [get_ports USB_Addr]
+
+# Center-Aligned Rising Edge Source Synchronous Inputs:
+set_input_delay -clock clk_usb -max 3.5 [get_ports USB_Data];   # SAM3U datasheet p.1128: SMC15
+set_input_delay -clock clk_usb -min 4.0 [get_ports USB_Data];   # SAM3U datasheet p.1128: SMC21
 
 set_output_delay -clock clk_usb 0.000 [get_ports USB_SPARE0]
 set_false_path -to [get_ports USB_SPARE0]
