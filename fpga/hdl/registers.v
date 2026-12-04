@@ -254,6 +254,7 @@ Note: some register bitfields are defined in reg_clockglitch.v and reg_chipwhisp
 `define CLOCKGLITCH_OFFSET      25
 `define OFFSET_ADDR             26
 `define FIFO_CONFIG             27
+`define CLOCK_DROP              28
 `define ADC_LOW_RES             29
 
 `define DRP_ADDR                30

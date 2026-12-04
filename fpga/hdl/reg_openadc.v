@@ -39,6 +39,10 @@ module reg_openadc #(
    input  wire         reg_read,     // Read flag
    input  wire         reg_write,    // Write flag
 
+   output wire         arm_adc_watch,
+   input  wire [31:0]  pllclk_frequency_maxdelta,
+
+
    /* Interface to gain module */
    output wire [7:0]   gain,
 
@@ -171,6 +175,9 @@ module reg_openadc #(
                                         max_presamples_12b,
                                         max_segment_total_bytes};
 
+   reg arm_adc_watch_reg = 1'b0;
+   assign arm_adc_watch = arm_adc_watch_reg;
+
    always @(*) begin
           if (reg_read) begin
              case (reg_address)
@@ -201,6 +208,7 @@ module reg_openadc #(
                 `UIFREQ_ADDR: reg_datao_reg = uiclk_frequency[reg_bytecnt*8 +: 8]; 
                 `NUM_TRIGGERS_DATA: reg_datao_reg = trigger_fifo_dout[reg_bytecnt*8 +: 8];
                 `NUM_TRIGGERS_STAT: reg_datao_reg = {5'b0, trigger_fifo_underflow, trigger_fifo_overflow, trigger_fifo_empty};
+                `CLOCK_DROP: reg_datao_reg = pllclk_frequency_maxdelta[reg_bytecnt*8 +: 8];
                 default: reg_datao_reg = 0;
              endcase
           end
@@ -250,6 +258,7 @@ module reg_openadc #(
                 `EXTCLK_MONITOR: extclk_limit[reg_bytecnt*8 +: 8] <= reg_datai;
                 `ADC_TRIGGER_LEVEL: trigger_adclevel[reg_bytecnt*8 +: 8] <= reg_datai;
                 `ADCFREQ_ADDR: O_disable_adc_error <= reg_datai[0];
+                `CLOCK_DROP: arm_adc_watch_reg <= reg_datai[0];
                 default: ;
              endcase
          end

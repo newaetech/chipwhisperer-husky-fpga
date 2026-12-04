@@ -371,6 +371,8 @@ module openadc_interface #(
    reg [31:0] extclk_frequency;
    reg [31:0] adcclk_frequency;
    reg [31:0] pllclk_frequency;
+   reg [31:0] pllclk_frequency_prev;
+   reg [31:0] pllclk_frequency_maxdelta;
 
    always @(posedge DUT_CLK_i) begin
       if (freq_measure_ext) begin
@@ -468,10 +470,35 @@ module openadc_interface #(
       if (freq_measure_pll) begin
          pllclk_frequency_int <= 32'd1;
          pllclk_frequency <= pllclk_frequency_int;
+         if (arm_adc_watch)
+             pllclk_frequency_prev <= pllclk_frequency;
       end 
       else begin
          pllclk_frequency_int <= pllclk_frequency_int + 32'd1;
       end
+   end
+
+   // When enabled, measure differences between successive pllclk_frequency
+   // measurements, to infer whether the target clock may have dropped.
+   // Developed to investigate https://github.com/newaetech/chipwhisperer/issues/592
+   // May not be needed long-term, but recommend commenting out instead of
+   // deleting altogether, in case more CDCI6214 issues pop up.
+   // Recommended way to disable is to just take out the CLOCK_DROP register
+   // in reg_openadc.v (remove it also from registers.v so that
+   // ChipWhispererHuskyClock.py knows it's gone).
+   reg arm_adc_watch_r;
+   wire arm_adc_watch;
+   wire arm_adc_watch_pulse = arm_adc_watch && ~arm_adc_watch_r;
+   always @(posedge clk_usb) begin
+       arm_adc_watch_r <= arm_adc_watch;
+       if (arm_adc_watch_pulse)
+           pllclk_frequency_maxdelta <= 0;
+       else if (arm_adc_watch && freq_measure_pll_back) begin
+           if ( (pllclk_frequency < pllclk_frequency_prev) && (pllclk_frequency_prev - pllclk_frequency > pllclk_frequency_maxdelta) )
+               pllclk_frequency_maxdelta <= pllclk_frequency_prev - pllclk_frequency;
+           else if ( (pllclk_frequency > pllclk_frequency_prev) && (pllclk_frequency - pllclk_frequency_prev > pllclk_frequency_maxdelta) )
+               pllclk_frequency_maxdelta <= pllclk_frequency - pllclk_frequency_prev;
+       end
    end
 
 
@@ -838,6 +865,9 @@ module openadc_interface #(
       .reg_datai                    (reg_datai), 
       .reg_read                     (reg_read), 
       .reg_write                    (reg_write), 
+
+      .arm_adc_watch                (arm_adc_watch),
+      .pllclk_frequency_maxdelta    (pllclk_frequency_maxdelta),
 
       .gain                         (PWM_incr),
       .status                       (reg_status),         
