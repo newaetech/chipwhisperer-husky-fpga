@@ -7,6 +7,7 @@ parts:
 - caption: Getting Started
   chapters:
   - file: Starting/install
+  - file: Starting/branches
 - caption: Implementation
   chapters:
   - file: Implementation/implementation
@@ -22,4 +23,8 @@ parts:
   - file: Architecture/adc_highlevel_update
   - file: Architecture/adc_details
   - file: Architecture/registers
+- caption: Miscellaneous
+  chapters:
+  - file: Misc/contributing
+  - file: Misc/changelog
 

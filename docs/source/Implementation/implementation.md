@@ -11,6 +11,25 @@ unstable.
 Annoyingly, Vivado 2022.1 is not supported on Windows 11, or on recent Ubuntu
 releases. We use a Lubuntu 22.04.5 VM.
 
+```{admonition} FuseSOC Coming!
+:class: note
+
+We are in the process of migrating to FuseSOC / Vivado 2026.1. Stay tuned!
+```
+
+
+## System Requirements
+Vivado crashes when it runs out of memory, and it tends to not tell you why.
+We have seen Vivado crash this way on a system with 20 GB of physical + swap
+memory. If Vivado crashes mysteriously for you, first see whether increasing
+your swap size resolves the issue.
+
+While Husky's Artix7 FPGA isn't very large, we fill it up to almost 90% LUT
+utilization, with aggressive timing requirements, so Vivado will need more
+memory than you might think. Our normal build PC has 92 GB of physical +
+swap memory. (This is not a requirement: this is simply what is known to work
+for us.)
+
 
 ## Missing ILAs
 When opening the project in Vivado

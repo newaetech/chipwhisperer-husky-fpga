@@ -70,7 +70,7 @@ and for Husky Plus:
 
 Everything is improved except for the maximum number of presamples in 12-bit
 mode on the regular Husky. To understand why requires a much more in-depth
-discussion of Husky's storage architecture (which will be written up soon).
+discussion of Husky's storage architecture (look [here](adc_details) for that).
 Without getting into such details, know that there is a trade-off between
 the number of presamples and the size of segmented captures; additionally,
 FIFO depths must be a power of 2, which places restrictions on the possible
@@ -154,7 +154,7 @@ Long routing delay between BRAM elements with the original architecture.
 The blocks highlighted green, purple, and yellow are the BRAM elements
 recruited for the ADC sample storage FIFOs. The green blocks are a FIFO that
 is written and read at the fastest clock, while the purple blocks are a FIFO
-that is written at the fastest clock but read at a slower clock. The white
+that is written at the fastest clock but read at a slower clock. The horizontal white
 line (near the middle, between the two purple BRAM rows) illustrates a
 critical timing path that is failing by 500ps, in large part because of the
 distance between the two BRAM elements. This is in spite of using the
@@ -200,7 +200,6 @@ event that hasn't happened yet cannot be consistent across captures. So,
 while it would be technically possible to combine downsampling and
 presamples, it doesn't make sense in the context of ChipWhisperer.
 
-If you want to learn more about Husky's internal FPGA architecture, look for
-future updates on this site.
-
+If you want to learn more about Husky's internal FPGA architecture, look at the
+other pages in this section (like the [ADC Storage Details](adc_details).
 
