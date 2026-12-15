@@ -707,23 +707,25 @@ class LATest(GenericTest):
             bits_per_sample = 8 # not a typo: in four-bit mode the ramp pattern is 8 bits long
         else:
             bits_per_sample = 9
+
+        # establish all LA_CONFIG fields:
+        la_config = list(await self.registers.read(self.reg_addr['LA_CONFIG'], 9))
         if random.randint(0,1):
             trigger_type = 'manual'
-            await self.registers.write(self.reg_addr['LA_TRIGGER_SOURCE'], [0])
         else:
             trigger_type = 'USERIO_D0'
-            await self.registers.write(self.reg_addr['LA_TRIGGER_SOURCE'], [8])
-        await self.registers.write(self.reg_addr['LA_TRIGGER_SOURCE'], [8])
+        la_config[2] = 8 # always! otherwise, could get inadvertently triggered by other concurrent job, in a way that the testbench doesn't expect or intend
         if random.randint(0,3) == 0:
             downsample = random.randint(1, self.max_downsample)
         else:
             downsample = 1  # no downsample most of the time
-        await self.registers.write(self.reg_addr['LA_CAPTURE_DEPTH'], self.registers.to_bytes(samples, 4))
-        await self.registers.write(self.reg_addr['LA_DOWNSAMPLE'], [downsample-1])
+        la_config[7:9] = list(self.registers.to_bytes(downsample-1, 2))
+        la_config[3:7] = list(self.registers.to_bytes(samples, 4))
         if bits_per_sample == 8:
-            await self.registers.write(self.reg_addr['LA_CAPTURE_GROUP'], [0x87])   # group 7 in 4-bit capture mode
+            la_config[0] = 0x87 # group 7 in 4-bit capture mode
         else:
-            await self.registers.write(self.reg_addr['LA_CAPTURE_GROUP'], [0x07])   # group 7 in 9-bit capture mode
+            la_config[0] = 0x07 # group 7 in 9-bit capture mode
+        await self.registers.write(self.reg_addr['LA_CONFIG'], la_config)
 
         job = {"samples": samples, "bits_per_sample": bits_per_sample, "trigger_type": trigger_type, "downsample": downsample}
         job['capture_time_us'] = self._capture_time_us(samples)
@@ -735,18 +737,24 @@ class LATest(GenericTest):
     async def _job_external_source_mods(self, source, job) -> dict:
         if source.name == 'ADC':
             job['trigger_type'] = 'ADC'
-            await self.registers.write(self.reg_addr['LA_TRIGGER_SOURCE'], [1])
+            raw = await self.registers.read(self.reg_addr['LA_CONFIG'], 3)
+            raw[2] = 1
+            await self.registers.write(self.reg_addr['LA_CONFIG'], raw)
         else:
             raise ValueError
         return job
 
     async def _post_job(self) -> None:
-        """ reset LA_TRIGGER_SOURCE to something that won't fire so it doesn't inadvertently trigger later!
+        """ reset trigger source to something that won't fire so it doesn't inadvertently trigger later!
         """
-        await self.registers.write(self.reg_addr['LA_TRIGGER_SOURCE'], [0])
+        raw = await self.registers.read(self.reg_addr['LA_CONFIG'], 3)
+        raw[2] = 0
+        await self.registers.write(self.reg_addr['LA_CONFIG'], raw)
 
     async def _initial_setup(self) -> None:
-        await self.registers.write(self.reg_addr['LA_CLOCK_SOURCE'], [1])   # select USB clock
+        raw = await self.registers.read(self.reg_addr['LA_CONFIG'], 2)
+        raw[1] = 1 # select USB clock
+        await self.registers.write(self.reg_addr['LA_CONFIG'], raw)
         await self.registers.write(self.reg_addr['LA_ENABLED'], [1])
 
     async def _arm(self) -> None:
@@ -766,8 +774,10 @@ class LATest(GenericTest):
         return False
 
     async def trigger_now(self) -> None:
-        await self.registers.write(self.reg_addr['LA_MANUAL_CAPTURE'], [1])
-        await self.registers.write(self.reg_addr['LA_MANUAL_CAPTURE'], [0])
+        arm_bit = (await self.registers.read(self.reg_addr['LA_ARM'], 1))[0] & 0x01
+        await self.registers.write(self.reg_addr['LA_ARM'], [0x80 | arm_bit])
+        # must not re-set arm bit!
+        await self.registers.write(self.reg_addr['LA_ARM'], [0])
 
     async def trigger_userio(self) -> None:
         self.dut.USERIO_D.value = 1

@@ -256,7 +256,6 @@ CW_IOROUTE_ADDR, address 55 (0x37) - GPIO Pin Routing [8 bytes]
    reg [pSEQUENCER_NUM_TRIGGERS*8-1:0] registers_cwtrigmod;  // note: for CW-Lite/Pro, this is an 8-bit register
    reg [63:0] registers_iorouting;
    reg [9:0] registers_ioread;
-   reg reg_external_clock;
    reg [63:0] reg_softpower_control;
 
    wire targetio_highz;
@@ -266,7 +265,7 @@ CW_IOROUTE_ADDR, address 55 (0x37) - GPIO Pin Routing [8 bytes]
                      (registers_cwextclk[2:0] == 3'b011) ? target_hs1 : 
                      1'b0;
 
-   assign target_clk = reg_external_clock? extclk_o : target_hs2;
+   assign target_clk = registers_cwextclk[7]? extclk_o : target_hs2;
 
    wire rearclk;
 
@@ -648,8 +647,7 @@ CW_IOROUTE_ADDR, address 55 (0x37) - GPIO Pin Routing [8 bytes]
            `CW_IOROUTE_ADDR:            reg_datao_reg = registers_iorouting[reg_bytecnt*8 +: 8];
            `CW_IOREAD_ADDR:             reg_datao_reg = registers_ioread[reg_bytecnt*8 +: 8];
 
-           `EXTERNAL_CLOCK:             reg_datao_reg = reg_external_clock;
-           `COMPONENTS_EXIST:           reg_datao_reg = {6'b0, trace_exists, la_exists};
+           `COMPONENTS_EXIST:           reg_datao_reg = {6'b0, trace_exists, la_exists}; // TODO-later: merge to save address space
 
            `REG_CW310_SPECIFIC:         reg_datao_reg = {7'b0, cw310_adc_clk_sel};
            `SOFTPOWER_CONTROL:          reg_datao_reg = reg_softpower_control[reg_bytecnt*8 +: 8];
@@ -680,7 +678,6 @@ CW_IOROUTE_ADDR, address 55 (0x37) - GPIO Pin Routing [8 bytes]
          registers_cwtrigsrc <= {pSEQUENCER_NUM_TRIGGERS{16'b00100000}}; // default to GPIO4
          registers_cwtrigmod <= 0;
          registers_iorouting <= 64'b00000010_00000001;
-         reg_external_clock <= 1'b0;
          cw310_adc_clk_sel <= 1'b0;
          registers_cwauxio <= 4'b0;
          bb_trig_select <= 8'hFF; // default to disabled
@@ -693,8 +690,6 @@ CW_IOROUTE_ADDR, address 55 (0x37) - GPIO Pin Routing [8 bytes]
            `CW_TRIGSRC_ADDR: registers_cwtrigsrc[reg_bytecnt*8 +: 8] <= reg_datai;
            `CW_TRIGMOD_ADDR: registers_cwtrigmod[reg_bytecnt*8 +: 8] <= reg_datai;
            `CW_IOROUTE_ADDR: registers_iorouting[reg_bytecnt*8 +: 8] <= reg_datai;
-
-           `EXTERNAL_CLOCK: reg_external_clock <= reg_datai[0];
 
            `REG_CW310_SPECIFIC: cw310_adc_clk_sel <= reg_datai[0];
            `SOFTPOWER_CONTROL: reg_softpower_control[reg_bytecnt*8 +: 8] <= reg_datai;

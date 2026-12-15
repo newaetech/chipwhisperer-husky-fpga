@@ -216,7 +216,7 @@ class Harness(object):
             self.dut.U_dut.reg_clockglitch.U_clockglitch.glitch_go.value = Force(0)
             await ClockCycles(self.dut.clk_usb, 10)
             self.dut.U_dut.reg_clockglitch.U_clockglitch.glitch_go.value = Release()
-        await self.registers.write(self.reg_addr['NO_CLIP_ERRORS'], [3]) # disable gain errors
+        await self.registers.write(self.reg_addr['HUSKY_OADC_MISC'], [3]) # disable gain errors
 
     async def reset(self):
         # NOTE: the Xilinx FIFO simulation models are quite sensitive to the reset timing. They can misbehave and refuse

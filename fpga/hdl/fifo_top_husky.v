@@ -78,7 +78,7 @@ module fifo_top_husky(
     output reg [7:0]    underflow_count,
     input  wire         no_underflow_errors,  // disables flagging of *slow* FIFO underflow errors only
     input  wire [6:0]   save_offset_done_wait_count,
-    output reg          capture_done,
+    output wire         capture_done,
     output reg          armed_and_ready,
     output reg [2:0]    state,
     output reg          flushing,
@@ -538,11 +538,13 @@ module fifo_top_husky(
        end
     end
 
+    reg capture_done_reg = 1'b0;
+    assign capture_done = capture_done_reg;
     always @(posedge adc_sampleclk) begin
        if (arm_pulse_adc)
-          capture_done <= 1'b0;
+          capture_done_reg <= 1'b0;
        else if (state == pS_DONE)
-          capture_done <= 1'b1;
+          capture_done_reg <= 1'b1;
     end
 
 

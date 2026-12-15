@@ -42,7 +42,7 @@ module reg_la #(
    output wire         observer_clk,
    output wire         observer_locked,
    input  wire         freq_measure,
-   output reg          O_4bit_mode,
+   output wire         O_4bit_mode,
 
    input  wire         mmcm_shutdown, // triggered by XADC error
 
@@ -93,7 +93,6 @@ module reg_la #(
 );
 
 
-    reg  [31:0] capture_depth;
     wire [6:0] drp_observer_addr;
     wire [15:0] drp_observer_din;
     wire [15:0] drp_observer_dout;
@@ -103,12 +102,14 @@ module reg_la #(
 
     wire source_clk;
 
-    reg [1:0] clock_source_reg;
-    reg [5:0] trigger_source_reg;
-    reg [6:0] capture_group_reg;
+    wire [31:0] capture_depth;
+    wire [1:0] clock_source_reg;
+    wire [5:0] trigger_source_reg;
+    wire [6:0] capture_group_reg;
+    wire [15:0] downsample;
+
     reg observer_powerdown;
     reg manual_capture;
-    reg [15:0] downsample;
     reg reg_arm;
     reg reg_enabled;
 
@@ -600,19 +601,31 @@ module reg_la #(
    end
 
 
+   wire [103:0] la_config = { frequency,                // bytes 12-9, 103:72
+                              downsample,               // bytes 8-7, 71:56
+                              capture_depth,            // bytes 3-6, 55:24
+                              2'b0, trigger_source_reg, // byte  2,   21:16
+                              6'b0, clock_source_reg,   // byte  1,   9:8
+                              1'b0, capture_group_reg   // byte  0,   6:0
+                            };
+
+   reg  [71:0] la_config_wdata = 72'h00_0000_0000_0000_0200; // default clock_source_reg to PLL
+   assign downsample         = la_config_wdata[71:56];
+   assign capture_depth      = la_config_wdata[55:24];
+   assign trigger_source_reg = la_config_wdata[21:16];
+   assign clock_source_reg   = la_config_wdata[9:8];
+   assign O_4bit_mode        = la_config_wdata[7];
+   assign capture_group_reg  = la_config_wdata[6:0];
+
+
    //always @(posedge clk_usb) begin
    always @(*) begin
       if (reg_read) begin
          case (reg_address)
-             `LA_CAPTURE_GROUP: reg_datao_reg = {1'b0, capture_group_reg};
-             `LA_ENABLED:       reg_datao_reg = {5'b0, capturing, observer_locked, reg_enabled};
-             `LA_CLOCK_SOURCE:  reg_datao_reg = {6'b0, clock_source_reg};
-             `LA_TRIGGER_SOURCE:reg_datao_reg = {2'b0, trigger_source_reg};
-             `LA_POWERDOWN:     reg_datao_reg = {7'b0, observer_powerdown};
-             `LA_CAPTURE_DEPTH: reg_datao_reg = capture_depth[reg_bytecnt*8 +: 8];
-             `LA_DOWNSAMPLE:    reg_datao_reg = downsample[reg_bytecnt*8 +: 8];
-             `LA_ARM:           reg_datao_reg = reg_arm;
-             `LA_SOURCE_FREQ:   reg_datao_reg = frequency[reg_bytecnt*8 +: 8];
+             `LA_ENABLED:       reg_datao_reg = {observer_powerdown, 4'b0, capturing, observer_locked, reg_enabled};
+             `LA_CONFIG:        reg_datao_reg = la_config[reg_bytecnt*8 +: 8];
+
+             `LA_ARM:           reg_datao_reg = {7'b0, reg_arm};
              default:           reg_datao_reg = 0;
          endcase
       end
@@ -622,33 +635,26 @@ module reg_la #(
 
    always @(posedge clk_usb) begin
       if (reset) begin
-         clock_source_reg <= 2'b10; // default to PLL
-         trigger_source_reg <= 6'b0; // default to glitch
-         capture_group_reg <= 0;
          observer_powerdown <= 1;
          manual_capture <= 0;
-         downsample <= 0;
          reg_arm <= 0;
          reg_enabled <= 0;
-         O_4bit_mode <= 0;
       end 
 
       else if (reg_write) begin
          case (reg_address)
-             `LA_CLOCK_SOURCE:  clock_source_reg <= reg_datai[1:0];
-             `LA_TRIGGER_SOURCE:trigger_source_reg <= reg_datai[5:0];
-             `LA_CAPTURE_GROUP: {O_4bit_mode, capture_group_reg} <= reg_datai;
-             `LA_POWERDOWN:     observer_powerdown <= reg_datai[0];
-             `LA_ENABLED:       reg_enabled <= reg_datai[0];
-             `LA_CAPTURE_DEPTH: capture_depth[reg_bytecnt*8 +: 8] <= reg_datai;
-             `LA_MANUAL_CAPTURE:manual_capture <= reg_datai[0];
-             `LA_DOWNSAMPLE:    downsample[reg_bytecnt*8 +: 8] <= reg_datai;
+             `LA_ENABLED: begin
+                 reg_enabled <= reg_datai[0];
+                 observer_powerdown <= reg_datai[7];
+             end
+             `LA_CONFIG:        la_config_wdata[reg_bytecnt*8 +: 8] <= reg_datai;
+             `LA_ARM:           manual_capture <= reg_datai[7];
          endcase
       end
 
       // ARM register is special:
-      if (reg_write && (reg_address == `LA_ARM))
-          reg_arm <= reg_datai[0];
+      if (reg_write && (reg_address == `LA_ARM) && reg_datai[0])
+          reg_arm <= 1'b1;
       else if (capturing_usb_pulse)
           reg_arm <= 1'b0;
 

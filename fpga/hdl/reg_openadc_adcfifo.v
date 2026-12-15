@@ -122,21 +122,23 @@ module reg_openadc_adcfifo #(
    reg [7:0] reg_datao_reg;
    assign reg_datao = reg_datao_reg;
 
-   wire [31:0] fifo_stat = {3'b0,
-                            shared_fifo_empty,                  // 28
-                            preddr_la_empty,                    // 27
-                            preddr_trace_empty,                 // 26
-                            preddr_adc_fifo_empty,              // 25
-                            fast_fifo_empty,                    // 24
-                            1'b0,                               // 23
-                            trace_flushing | postddr_flush,     // 22
-                            la_flushing | postddr_flush,        // 21
-                            adc_flushing | postddr_flush,       // 20
-                            trace_fifo_errors,                  // 19:18
-                            la_fifo_errors,                     // 17:16
-                            1'b0,                               // 15
-                            fifo_empty,                         // 14 (this is post-ddr/slow FIFO empty)
-                            fifo_error_stat};                   // 13:0
+   wire [103:0] fifo_stat = {fifo_read_count_combined,           // 103:40
+                             underflow_count,                    // 39:32
+                             3'b0,                               // 31:29
+                             shared_fifo_empty,                  // 28
+                             preddr_la_empty,                    // 27
+                             preddr_trace_empty,                 // 26
+                             preddr_adc_fifo_empty,              // 25
+                             fast_fifo_empty,                    // 24
+                             1'b0,                               // 23
+                             trace_flushing | postddr_flush,     // 22
+                             la_flushing | postddr_flush,        // 21
+                             adc_flushing | postddr_flush,       // 20
+                             trace_fifo_errors,                  // 19:18
+                             la_fifo_errors,                     // 17:16
+                             1'b0,                               // 15
+                             fifo_empty,                         // 14 (this is post-ddr/slow FIFO empty)
+                             fifo_error_stat};                   // 13:0
 
    wire [159:0] ddr3_rw_stats = {I_ddr3_read_read,              // 159:128
                                  I_ddr3_read_idle,              // 127:96
@@ -167,16 +169,15 @@ module reg_openadc_adcfifo #(
       if (reg_read) begin
          case (reg_address)
             `FIFO_STAT:                 reg_datao_reg = fifo_stat[reg_bytecnt*8 +: 8];
-            `FIFO_STATE:                reg_datao_reg = {1'b0, state};
+            `FIFO_STATE:                reg_datao_reg = {capture_done, state};
             `FIFO_FIRST_ERROR:          reg_datao_reg = fifo_first_error_combined[reg_bytecnt*8 +: 8];
-            `DEBUG_FIFO_READS:          reg_datao_reg = fifo_read_count_combined[reg_bytecnt*8 +: 8];
             `STREAM_SEGMENT_THRESHOLD:  reg_datao_reg = stream_segment_threshold[reg_bytecnt*8 +: 8];
             `ADC_LOW_RES:               reg_datao_reg = {6'b0, low_res_lsb, low_res};
-            `FIFO_UNDERFLOW_COUNT:      reg_datao_reg = underflow_count;
             `FIFO_NO_UNDERFLOW_ERROR:   reg_datao_reg = {save_offset_done_wait_count, no_underflow_errors};
-            `CAPTURE_DONE:              reg_datao_reg = {7'b0, capture_done};
 
-            // DDR stuff for Pro:
+            // DDR stuff for Pro: 
+            // TODO-later: look at consolidating some of these to save address space
+            //  - in particular: REG_XO_EN, FIFO_CONFIG, and ADC_LOW_RES should combine nicely
             `REG_DDR3_STAT:             reg_datao_reg = ddr3_stats[reg_bytecnt*8 +: 8];
             `REG_DDR3_TEST_LOOPS:       reg_datao_reg = I_ddr3_iteration[reg_bytecnt*8 +: 8];
             `REG_XO_EN:                 reg_datao_reg = {5'b0, I_vddr_pgood, O_vddr_enable, O_xo_en};

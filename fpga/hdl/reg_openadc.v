@@ -201,9 +201,8 @@ module reg_openadc #(
                 `NUM_SEGMENTS: reg_datao_reg = num_segments[reg_bytecnt*8 +: 8];
                 `SEGMENT_CYCLES: reg_datao_reg = segment_cycles[reg_bytecnt*8 +: 8];
                 `SEGMENT_CYCLE_COUNTER_EN: reg_datao_reg = {7'b0, segment_cycle_counter_en};
-                `LED_SELECT: reg_datao_reg = led_select;
-                `NO_CLIP_ERRORS: reg_datao_reg = {6'b0, no_gain_errors, no_clip_errors};
-                `EXTCLK_MONITOR: reg_datao_reg = extclk_change;
+                `HUSKY_OADC_MISC: reg_datao_reg = {3'b0, led_select, no_gain_errors, no_clip_errors};
+                `EXTCLK_MONITOR: reg_datao_reg = {7'b0, extclk_change};
                 `ADC_TRIGGER_LEVEL: reg_datao_reg = trigger_adclevel[reg_bytecnt*8 +: 8];
                 `UIFREQ_ADDR: reg_datao_reg = uiclk_frequency[reg_bytecnt*8 +: 8]; 
                 `NUM_TRIGGERS_DATA: reg_datao_reg = trigger_fifo_dout[reg_bytecnt*8 +: 8];
@@ -253,8 +252,7 @@ module reg_openadc #(
                 `NUM_SEGMENTS: num_segments[reg_bytecnt*8 +: 8] <= reg_datai;
                 `SEGMENT_CYCLES: segment_cycles[reg_bytecnt*8 +: 8] <= reg_datai;
                 `SEGMENT_CYCLE_COUNTER_EN: segment_cycle_counter_en <= reg_datai[0];
-                `LED_SELECT: led_select <= reg_datai[2:0];
-                `NO_CLIP_ERRORS: {no_gain_errors, no_clip_errors} <= reg_datai[1:0];
+                `HUSKY_OADC_MISC: {led_select, no_gain_errors, no_clip_errors} <= reg_datai[4:0];
                 `EXTCLK_MONITOR: extclk_limit[reg_bytecnt*8 +: 8] <= reg_datai;
                 `ADC_TRIGGER_LEVEL: trigger_adclevel[reg_bytecnt*8 +: 8] <= reg_datai;
                 `ADCFREQ_ADDR: O_disable_adc_error <= reg_datai[0];
