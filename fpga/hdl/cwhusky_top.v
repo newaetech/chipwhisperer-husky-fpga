@@ -186,6 +186,7 @@ module cwhusky_top(
 
    wire [7:0] read_data_openadc;
    wire [7:0] read_data_cw;
+   wire [7:0] read_data_custom_example;
    wire [7:0] read_data_adc;
    wire [7:0] read_data_glitch;
    wire [7:0] read_data_xadc;
@@ -193,8 +194,7 @@ module cwhusky_top(
    wire [7:0] read_data_la;
    wire [7:0] read_data_trace;
    wire [7:0] read_data_bb_trig;
-   always @(posedge clk_usb_buf) read_data_reg <= read_data_openadc | read_data_cw | read_data_adc | read_data_glitch | read_data_xadc | read_data_la | read_data_trace | read_data_userio | read_data_bb_trig;
-   //always @(*) read_data_reg = read_data_openadc | read_data_cw | read_data_adc | read_data_glitch | read_data_xadc | read_data_la;
+   always @(posedge clk_usb_buf) read_data_reg <= read_data_openadc | read_data_cw | read_data_custom_example | read_data_adc | read_data_glitch | read_data_xadc | read_data_la | read_data_trace | read_data_userio | read_data_bb_trig;
    assign read_data = (reg_address == `ADCREAD_ADDR)? fifo_dout : read_data_reg;
 
    wire trigger_capture;
@@ -320,6 +320,19 @@ module cwhusky_top(
       .reg_write        (reg_write),
       .debug            (usb_reg_debug)
    );
+
+   reg_custom_example #(
+        .pBYTECNT_SIZE  (pBYTECNT_SIZE)
+   ) U_reg_custom_example (
+        .clk_usb        (clk_usb_buf),
+        .reg_address    (reg_address),
+        .reg_bytecnt    (reg_bytecnt), 
+        .reg_datao      (read_data_custom_example), 
+        .reg_datai      (write_data), 
+        .reg_read       (reg_read), 
+        .reg_write      (reg_write)
+    );
+
 
    wire [7:0] usb_debug1 = { USB_RDn,           // D7
                              USB_WRn,           // D6

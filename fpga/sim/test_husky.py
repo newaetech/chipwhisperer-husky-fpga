@@ -339,17 +339,40 @@ class Harness(object):
         return math.ceil(time*1.5) # 1.5 is fudge factor
 
 
-# skipped by default; to run, specify TESTCASE=reg_rw on command line
 @cocotb.test(skip=True)
 async def reg_rw(dut, wait_cycles=1000):
     """Register R/W test."""
     if 'wait_cycles' in cocotb.plusargs.keys():
         wait_cycles = int(cocotb.plusargs['wait_cycles'])
         print("Using waitcycles")
+
+    is_pro = int(os.getenv('PRO', '0'))
+    stop_first_error = int(os.getenv('STOP_FIRST_ERROR', '1'))
+    stream = False
+
     registers = Registers(dut)
-    harness = Harness(dut, registers)
+    harness = Harness(dut, registers, stream, is_pro, stop_first_error)
     await harness.reset()
     await ClockCycles(dut.clk_usb, 10)
+    # a few writes and reads to demonstrate custom user address space:
+    for _ in range(10):
+        wdata1 = random.randint(0,2**8-1) # this is a single-bit register, but we'll write the full byte and check only the LSB
+        wdata2 = random.randint(0,2**8-1)
+        wdata3 = random.randint(0,2**16-1)
+
+        await harness.registers.write(harness.reg_addr['UNUSED_USER_ADDRESS_1'], [wdata1])
+        await harness.registers.write(harness.reg_addr['UNUSED_USER_ADDRESS_2'], [wdata2])
+        await harness.registers.write(harness.reg_addr['UNUSED_USER_ADDRESS_3'], harness.registers.to_bytes(wdata3, 2))
+
+        rdata1 = await harness.registers.read(harness.reg_addr['UNUSED_USER_ADDRESS_1'], 1)
+        rdata2 = await harness.registers.read(harness.reg_addr['UNUSED_USER_ADDRESS_2'], 1)
+        rdata3 = await harness.registers.read(harness.reg_addr['UNUSED_USER_ADDRESS_3'], 2)
+
+        assert rdata1[0] == wdata1 & 0x01 # check only the LSB
+        assert rdata2[0] == wdata2
+        assert harness.registers.from_bytes(rdata3) == wdata3
+
+    # randomly write other registers:
     reg_thread1 = cocotb.start_soon(harness.register_rw_thread(harness.reg_addr['ECHO_ADDR'], 8))
     reg_thread2 = cocotb.start_soon(harness.register_rw_thread(harness.reg_addr['SAMPLES_ADDR'], 4))
     reg_thread4 = cocotb.start_soon(harness.register_rw_thread(harness.reg_addr['GAIN_ADDR'], 1))

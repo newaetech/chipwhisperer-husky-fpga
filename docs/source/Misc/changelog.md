@@ -1,6 +1,11 @@
 # Changelog
 
 ## Towards next release (currently on the develop branch):
+- add an example custom register block to help guide user customizations
+- consolidate register address space and set aside a block of addresses for
+  user customizations
+- put `clk_usb` explicitely on global buffer to help building with newer Vivado
+  versions (done by [@MagicalTux](https://github.com/MagicalTux))
 - add target clock dropped detect logic, to help resolve 
   [chipwhisperer issue 592](https://github.com/newaetech/chipwhisperer/issues/592)
 

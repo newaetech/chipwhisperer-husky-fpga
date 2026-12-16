@@ -533,6 +533,11 @@ tests.append(dict(name  = 'hw_bb',
              BB_SAVE_DEPTH = 32,
              description = 'hw_bb block-level test.'))
 
+tests.append(dict(name  = 'reg_rw',
+             testcase = 'reg_rw',
+             frequency = 100,
+             description = 'Basic register read/write tests.'))
+
 
 def print_tests():
     print("Available tests:")

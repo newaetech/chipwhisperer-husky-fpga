@@ -391,14 +391,14 @@ Note: some register bitfields are defined in reg_clockglitch.v and reg_chipwhisp
 // We will avoid using these unless absolutely necessary; you can
 // use them for your customizations and be fairly confident that they will
 // not be reclaimed in future updates.
-//`define UNUSED_USER_ADDRESS 87
-//`define UNUSED_USER_ADDRESS 89
-//`define UNUSED_USER_ADDRESS 94
-//`define UNUSED_USER_ADDRESS 95
-//`define UNUSED_USER_ADDRESS 97
-//`define UNUSED_USER_ADDRESS 106
-//`define UNUSED_USER_ADDRESS 109
-//`define UNUSED_USER_ADDRESS 112
+`define UNUSED_USER_ADDRESS_1 87
+`define UNUSED_USER_ADDRESS_2 89
+`define UNUSED_USER_ADDRESS_3 94
+`define UNUSED_USER_ADDRESS_4 95
+`define UNUSED_USER_ADDRESS_5 97
+`define UNUSED_USER_ADDRESS_6 106
+`define UNUSED_USER_ADDRESS_7 109
+`define UNUSED_USER_ADDRESS_8 112
 
 
 `define REGISTER_VERSION 2
