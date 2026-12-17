@@ -396,7 +396,7 @@ tests.append(dict(name  = 'everything',
              description = 'ADC+LA+glitch.'))
 
 tests.append(dict(name  = 'sad_base',
-             frequency = 1,
+             frequency = 0,
              BITS_PER_SAMPLE = 8,
              #REF_SAMPLES = 32,
              REF_SAMPLES = [32, 32, 32, 40, 48, 64],
@@ -411,7 +411,7 @@ tests.append(dict(name  = 'sad_base',
              description = 'SAD block-level test, base implementation.'))
 
 tests.append(dict(name  = 'sad_longref',
-             frequency = 1,
+             frequency = 0,
              BITS_PER_SAMPLE = 8,
              REF_SAMPLES = 128,
              TRIGGERS = 3,
@@ -426,7 +426,7 @@ tests.append(dict(name  = 'sad_longref',
              description = 'SAD block-level test, base implementation, longer reference.'))
 
 tests.append(dict(name  = 'sad_single',
-             frequency = 20,
+             frequency = 0,
              BITS_PER_SAMPLE = 8,
              REF_SAMPLES = 32,
              TRIGGERS = 4,
@@ -457,7 +457,7 @@ tests.append(dict(name  = 'esad',
              description = 'SAD block-level test, eSAD implementation.'))
 
 tests.append(dict(name  = 'sad_x2_slow',
-             frequency = 1,
+             frequency = 0,
              BITS_PER_SAMPLE = 8,
              #REF_SAMPLES = 32,
              REF_SAMPLES = [32, 32, 32, 40, 48, 64],
@@ -471,7 +471,7 @@ tests.append(dict(name  = 'sad_x2_slow',
              description = 'SAD block-level test, sad_x2_slow implementation.'))
 
 tests.append(dict(name  = 'sad_x4_slow',
-             frequency = 4,
+             frequency = 0,
              BITS_PER_SAMPLE = 8,
              #REF_SAMPLES = 32,
              REF_SAMPLES = [32, 32, 32, 40, 48, 64],
@@ -485,7 +485,7 @@ tests.append(dict(name  = 'sad_x4_slow',
              description = 'SAD block-level test, sad_x4_slow implementation.'))
 
 tests.append(dict(name  = 'sad_x2',
-             frequency = 10,
+             frequency = 0,
              BITS_PER_SAMPLE = 8,
              #REF_SAMPLES = 32,
              REF_SAMPLES = [32, 32, 32, 40, 48, 64],
@@ -706,7 +706,9 @@ for test in tests:
             pass
          elif key == 'frequency':
             if test[key] == 0:
-               run_test = False
+               # exclude frequency = 0 tests from longer regressions, but allow them to run once if called out explicitely
+               if args.runs > 1:
+                   run_test = False
             elif i % test[key]:
                run_test = False
          elif key == 'VARIANT':
