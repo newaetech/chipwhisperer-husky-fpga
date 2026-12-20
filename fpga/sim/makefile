@@ -214,6 +214,7 @@ compile:
 	-y/$(VIVADO_PATH)/$(VIVADO_VERSION)/ids_lite/ISE/verilog/src/unisims/ \
 	-g2005-sv \
 	-gsupported-assertions \
+	-s cwhusky_tb \
 	-s glbl \
 	-I../hdl \
 	-I../tracewhisperer/hdl/ \

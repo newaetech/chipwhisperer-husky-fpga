@@ -441,7 +441,7 @@ class LACapture(GenericCapture):
             await self.harness.registers.write(self.reg_addr['REG_DDR_START_READ'], [2])
             await ClockCycles(self.clk_usb, 50)
         else:
-            await self.harness.registers.write(self.reg_addr['REG_FAST_FIFO_RD_EN'], [1])
+            await self.harness.registers.write(self.reg_addr['REG_FAST_FIFO_RD_EN'], [0])
         await self.harness.wait_flush('LA') # if previous read wasn't complete, wait for post-DDR to get flushed
 
         # wait for read FIFO to be not empty:
@@ -586,7 +586,7 @@ class TraceCapture(GenericCapture):
             await self.harness.registers.write(self.reg_addr['REG_DDR_START_READ'], [4])
             await ClockCycles(self.clk_usb, 50)
         else:
-            await self.harness.registers.write(self.reg_addr['REG_FAST_FIFO_RD_EN'], [1])
+            await self.harness.registers.write(self.reg_addr['REG_FAST_FIFO_RD_EN'], [0])
         await self.harness.wait_flush('trace') # if previous read wasn't complete, wait for post-DDR to get flushed
         # wait for read FIFO to be not empty:
         #self.dut._log.info("waiting for FIFO to not be empty...")

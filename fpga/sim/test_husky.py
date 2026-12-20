@@ -409,7 +409,7 @@ async def capture(dut):
         TRACE_MAX = 16384
     else:
         LA_MAX = 4095
-        TRACE_MAX = 2047
+        TRACE_MAX = 2041
         ADC_MAX = 16384 # Note: not sure this is actually needed anymore? Also depends on bits/sample...
 
     registers = Registers(dut)
