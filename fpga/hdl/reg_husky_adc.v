@@ -26,7 +26,6 @@ Author: Jean-Pierre Thibault <jpthibault@newae.com>
 module reg_husky_adc #(
    parameter pBYTECNT_SIZE = 7
 )(
-   input  wire         reset_i,
    input  wire         clk_usb,
    input  wire [7:0]   reg_address,  // Address of register
    input  wire [7:0]   reg_datai,    // Data to write
@@ -34,15 +33,15 @@ module reg_husky_adc #(
    input  wire         reg_read,     // Read flag
    input  wire         reg_write,    // Write flag
 
-   output reg          ADC_RESET,
-   output reg          ADC_SDATA,
-   output reg          ADC_SEN,
-   output reg          ADC_DFS,
-   output reg          ADC_OE,
-   output reg          ADC_SCLK,
+   output wire         ADC_RESET,
+   output wire         ADC_SDATA,
+   output wire         ADC_SEN,
+   output wire         ADC_DFS,
+   output wire         ADC_OE,
+   output wire         ADC_SCLK,
    input wire          ADC_OVR_SDOUT,
 
-   output reg  [4:0]   VMAG_D
+   output wire [4:0]   VMAG_D
 ); 
 
 
@@ -74,10 +73,26 @@ module reg_husky_adc #(
    // Followed by reading CW_ADC_CTRL to obtain the read data byte.
 
 
-   reg [7:0] reg_datao_reg;
-   reg [7:0] data_reg;
-   reg reg_write_r;
+   reg [7:0] reg_datao_reg = 8'd0;
+   reg [7:0] data_reg = 8'd0;
+   reg reg_write_r = 1'b0;
    assign reg_datao = reg_datao_reg;
+
+   reg adc_reset_reg = 1'b0;
+   reg adc_sdata_reg = 1'b0;
+   reg adc_sen_reg = 1'b0;
+   reg adc_dfs_reg = 1'b0;
+   reg adc_oe_reg = 1'b0;
+   reg adc_sclk_reg = 1'b0;
+   reg [4:0] vmag_d_reg = 5'd0;
+
+   assign ADC_RESET = adc_reset_reg;
+   assign ADC_SDATA = adc_sdata_reg;
+   assign ADC_SEN = adc_sen_reg;
+   assign ADC_DFS = adc_dfs_reg;
+   assign ADC_OE = adc_oe_reg;
+   assign ADC_SCLK = adc_sclk_reg;
+   assign VMAG_D = vmag_d_reg;
 
    always @(*) begin
       if (reg_read) begin
@@ -92,30 +107,19 @@ module reg_husky_adc #(
    end  
 
    always @(posedge clk_usb) begin
-      if (reset_i) begin
-         data_reg <= 8'd0;
-         ADC_RESET  <= 0;
-         ADC_SEN    <= 1;
-         ADC_SDATA  <= 0;
-         ADC_DFS    <= 0;
-         ADC_OE     <= 1;
-         ADC_SCLK   <= 1;
-      end 
-      else begin
-         reg_write_r <= reg_write;
-         if (reg_write && ~reg_write_r && (reg_address == `CW_ADC_CTRL)) begin
-            ADC_RESET  <= reg_datai[7];
-            ADC_SEN    <= reg_datai[6];
-            ADC_SDATA  <= reg_datai[4];
-            ADC_DFS    <= reg_datai[3];
-            ADC_OE     <= ~reg_datai[2];
-            ADC_SCLK   <= reg_datai[0];
-            if (reg_datai[1])
-               data_reg <= {data_reg[6:0], ADC_OVR_SDOUT};
-         end
-         else if (reg_write && (reg_address == `CW_VMAG_CTRL))
-            VMAG_D <= reg_datai[4:0];
+      reg_write_r <= reg_write;
+      if (reg_write && ~reg_write_r && (reg_address == `CW_ADC_CTRL)) begin
+         adc_reset_reg  <= reg_datai[7];
+         adc_sen_reg    <= reg_datai[6];
+         adc_sdata_reg  <= reg_datai[4];
+         adc_dfs_reg    <= reg_datai[3];
+         adc_oe_reg     <= ~reg_datai[2];
+         adc_sclk_reg   <= reg_datai[0];
+         if (reg_datai[1])
+            data_reg <= {data_reg[6:0], ADC_OVR_SDOUT};
       end
+      else if (reg_write && (reg_address == `CW_VMAG_CTRL))
+         vmag_d_reg <= reg_datai[4:0];
    end
 
    `ifdef ILA_ADC

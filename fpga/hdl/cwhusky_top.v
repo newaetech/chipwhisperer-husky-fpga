@@ -550,7 +550,6 @@ module cwhusky_top(
    reg_husky_adc #(
         .pBYTECNT_SIZE  (pBYTECNT_SIZE)
    ) U_reg_husky_adc (
-        .reset_i        (reg_rst),
         .clk_usb        (clk_usb_buf),
         .reg_address    (reg_address),
         .reg_datao      (read_data_adc), 
@@ -574,7 +573,6 @@ module cwhusky_top(
         .pSEQUENCER_NUM_TRIGGERS        (pSEQUENCER_NUM_TRIGGERS  ),
         .pSEQUENCER_COUNTER_WIDTH       (pSEQUENCER_COUNTER_WIDTH )
    ) reg_chipwhisperer (
-        .reset_i                (reg_rst),
         .clk_usb                (clk_usb_buf),
         .reg_address            (reg_address),
         .reg_bytecnt            (reg_bytecnt), 
@@ -746,7 +744,7 @@ module cwhusky_top(
    reg_clockglitch #(
         .pBYTECNT_SIZE  (pBYTECNT_SIZE)
    ) reg_clockglitch (
-        .reset          (reg_rst),
+        .reset_usb      (reg_rst),
         .clk_usb        (clk_usb_buf),
         .reg_address    (reg_address),
         .reg_bytecnt    (reg_bytecnt), 
@@ -779,7 +777,7 @@ module cwhusky_top(
    reg_la #(
         .pBYTECNT_SIZE  (pBYTECNT_SIZE)
    ) reg_la (
-        .reset                  (reg_rst),
+        .reset_usb              (reg_rst),
         .clk_usb                (clk_usb_buf),
         .reg_address            (reg_address),
         .reg_bytecnt            (reg_bytecnt), 
@@ -1100,7 +1098,7 @@ module cwhusky_top(
        xadc #(
           .pBYTECNT_SIZE    (pBYTECNT_SIZE)
        ) U_xadc (
-          .reset_i          (reg_rst),
+          .reset_usb        (reg_rst),
           .clk_usb          (clk_usb_buf),
           .reg_address      (reg_address), 
           .reg_bytecnt      (reg_bytecnt), 

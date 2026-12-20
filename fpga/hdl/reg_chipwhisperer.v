@@ -30,7 +30,6 @@ module reg_chipwhisperer #(
    parameter pSEQUENCER_COUNTER_WIDTH = 16
 
 )(
-   input  wire         reset_i,
    input  wire         clk_usb,
    input  wire [7:0]   reg_address,  // Address of register
    input  wire [pBYTECNT_SIZE-1:0]  reg_bytecnt,  // Current byte count
@@ -113,7 +112,7 @@ module reg_chipwhisperer #(
 
    input  wire [pUSERIO_WIDTH-1:0] userio_d,
    input wire         userio_ck,
-   output reg [7:0]   bb_trig_select,
+   output wire [7:0]  bb_trig_select,
 
    //inout  wire        bb_data_io,
    output reg         bb_data_in,
@@ -128,7 +127,7 @@ module reg_chipwhisperer #(
    output wire        trigger_trace,    // Trigger signal to trace
    output wire        trig_glitch_o_mcx,// trig/glitch MCX 
 
-   output reg         cw310_adc_clk_sel, // CW310 only
+   output wire        cw310_adc_clk_sel, // CW310 only
 
    output wire [7:0]  sequencer_debug,
    output wire [7:0]  sequencer_debug2,
@@ -138,8 +137,6 @@ module reg_chipwhisperer #(
    input  wire        la_exists
 ); 
 
-   wire reset;
-   assign reset = reset_i;
 
  /*  
 CW_EXTCLK_ADDR, address 38 (0x26) - External Clock Connections (One Byte)
@@ -250,13 +247,16 @@ CW_IOROUTE_ADDR, address 55 (0x37) - GPIO Pin Routing [8 bytes]
 
  */
 
-   reg [3:0] registers_cwauxio;
-   reg [7:0] registers_cwextclk;
-   reg [pSEQUENCER_NUM_TRIGGERS*16-1:0] registers_cwtrigsrc; // note: for CW-Lite/Pro, this is an 8-bit register
-   reg [pSEQUENCER_NUM_TRIGGERS*8-1:0] registers_cwtrigmod;  // note: for CW-Lite/Pro, this is an 8-bit register
-   reg [63:0] registers_iorouting;
+   reg [3:0] registers_cwauxio = 4'b0;
+   reg [7:0] registers_cwextclk = 8'b00000011;
+
+   // note: for CW-Lite/Pro, registers_cwtrigsrc and registers_cwtrigmod are 8-bit registers:
+   reg [pSEQUENCER_NUM_TRIGGERS*16-1:0] registers_cwtrigsrc = {pSEQUENCER_NUM_TRIGGERS{16'b00100000}}; // default to GPIO4
+   reg [pSEQUENCER_NUM_TRIGGERS*8-1:0] registers_cwtrigmod = 0;
+
+   reg [63:0] registers_iorouting = 64'b00000010_00000001;
    reg [9:0] registers_ioread;
-   reg [63:0] reg_softpower_control;
+   reg [63:0] reg_softpower_control = {16'd0, 16'd1995, 16'd2000, 8'd0, 8'd35};
 
    wire targetio_highz;
 
@@ -624,13 +624,9 @@ CW_IOROUTE_ADDR, address 55 (0x37) - GPIO Pin Routing [8 bytes]
    assign output_pdic = registers_iorouting[53];
   
    always @(posedge clk_usb) begin
-      if (reset) begin
-         registers_ioread <= 4'b0000;
-      end else begin
-         registers_ioread[9:8] <= {target_SCK, target_nRST};
-         registers_ioread[7:4] <= {target_PDID, target_PDIC, target_MISO, target_MOSI};
-         registers_ioread[3:0] <= {targetio4_io, targetio3_io, targetio2_io, targetio1_io};
-      end
+       registers_ioread[9:8] <= {target_SCK, target_nRST};
+       registers_ioread[7:4] <= {target_PDID, target_PDIC, target_MISO, target_MOSI};
+       registers_ioread[3:0] <= {targetio4_io, targetio3_io, targetio2_io, targetio1_io};
    end
 
 
@@ -665,25 +661,21 @@ CW_IOROUTE_ADDR, address 55 (0x37) - GPIO Pin Routing [8 bytes]
          reg_datao_reg = 0;
    end
 
-   reg [7:0] reg_seq_triggers_config;
+   reg [7:0] reg_seq_triggers_config = 8'd1; // default to two triggers, sequencer disabled
    wire [15:0] reg_seq_triggers_config_read;
    assign reg_seq_triggers_config_read[15:8] = pSEQUENCER_NUM_TRIGGERS;
    assign reg_seq_triggers_config_read[7:0] = reg_seq_triggers_config;
    reg [(pSEQUENCER_NUM_TRIGGERS-1)*pSEQUENCER_COUNTER_WIDTH*2 - 1:0]  reg_seq_triggers_minmax;
    reg [7:0] reg_uart_edge_chooser;
 
+   reg cw310_adc_clk_sel_reg; // CW310 only
+   assign cw310_adc_clk_sel = cw310_adc_clk_sel_reg;
+
+   reg [7:0] bb_trig_select_reg = 8'hFF; // default to disabled
+   assign bb_trig_select = bb_trig_select_reg;
+
    always @(posedge clk_usb) begin
-      if (reset) begin
-         registers_cwextclk <= 8'b00000011;
-         registers_cwtrigsrc <= {pSEQUENCER_NUM_TRIGGERS{16'b00100000}}; // default to GPIO4
-         registers_cwtrigmod <= 0;
-         registers_iorouting <= 64'b00000010_00000001;
-         cw310_adc_clk_sel <= 1'b0;
-         registers_cwauxio <= 4'b0;
-         bb_trig_select <= 8'hFF; // default to disabled
-         reg_softpower_control <= {16'd0, 16'd1995, 16'd2000, 8'd0, 8'd35};
-         reg_seq_triggers_config <= 1; // default to two triggers, sequencer disabled
-      end else if (reg_write) begin
+      if (reg_write) begin
          case (reg_address)
            `CW_AUX_IO: registers_cwauxio <= reg_datai[3:0];
            `CW_EXTCLK_ADDR: registers_cwextclk <= reg_datai;
@@ -691,14 +683,14 @@ CW_IOROUTE_ADDR, address 55 (0x37) - GPIO Pin Routing [8 bytes]
            `CW_TRIGMOD_ADDR: registers_cwtrigmod[reg_bytecnt*8 +: 8] <= reg_datai;
            `CW_IOROUTE_ADDR: registers_iorouting[reg_bytecnt*8 +: 8] <= reg_datai;
 
-           `REG_CW310_SPECIFIC: cw310_adc_clk_sel <= reg_datai[0];
+           `REG_CW310_SPECIFIC: cw310_adc_clk_sel_reg <= reg_datai[0];
            `SOFTPOWER_CONTROL: reg_softpower_control[reg_bytecnt*8 +: 8] <= reg_datai;
 
            `SEQ_TRIGGERS_CONFIG: reg_seq_triggers_config <= reg_datai;
            `SEQ_TRIGGERS_MINMAX: reg_seq_triggers_minmax[reg_bytecnt*8 +: 8] <= reg_datai;
            `SEQ_TRIGGERS_UART_EDGE_CHOOSER: reg_uart_edge_chooser <= reg_datai;
 
-           `BB_TRIG_SELECT: bb_trig_select <= reg_datai;
+           `BB_TRIG_SELECT: bb_trig_select_reg <= reg_datai;
 
            default: ;
          endcase
@@ -707,3 +699,4 @@ CW_IOROUTE_ADDR, address 55 (0x37) - GPIO Pin Routing [8 bytes]
 
 endmodule
 `default_nettype wire
+

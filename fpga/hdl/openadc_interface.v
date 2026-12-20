@@ -37,7 +37,7 @@ module openadc_interface #(
 
     output reg                          LED_armed, // Armed LED
     output reg                          LED_capture, // Capture in Progress LED (only illuminate during capture, very quick)
-    output reg                          freq_measure,
+    output wire                         freq_measure,
     output wire                         O_disable_adc_error,
 
     // OpenADC Interface Pins
@@ -52,7 +52,7 @@ module openadc_interface #(
     input  wire                         sad_trigger_in_use,
     input  wire                         edge_trigger_active,
     input  wire                         adc_trigger_active,
-    output reg                          trigger_adc,
+    output wire                         trigger_adc,
     output wire                         trigger_sad,
     output wire                         trigger_edge_counter,
     output wire                         amp_gain,
@@ -208,22 +208,19 @@ module openadc_interface #(
 
    //Divide clock by 2^24 for heartbeat LED
    //Divide clock by 2^23 for frequency measurement
-   reg [25:0] timer_heartbeat;
-   reg timer_heartbeat22r;
-   always @(posedge clk_usb)
-      if (reset) begin
-         timer_heartbeat <= 26'b0;
-         timer_heartbeat22r <= 1'b0;
-         freq_measure <= 1'b0;
-      end 
-      else begin
-         timer_heartbeat <= timer_heartbeat +  26'd1;
-         timer_heartbeat22r <= timer_heartbeat[22];
-         if (timer_heartbeat[22] && ~timer_heartbeat22r)
-            freq_measure <= 1'b1;
-         else
-            freq_measure <= 1'b0;
-      end
+   reg [25:0] timer_heartbeat = 26'd0;
+   reg timer_heartbeat22r = 1'b0;
+   reg freq_measure_reg = 1'b0;
+   assign freq_measure = freq_measure_reg;
+
+   always @(posedge clk_usb) begin
+      timer_heartbeat <= timer_heartbeat +  26'd1;
+      timer_heartbeat22r <= timer_heartbeat[22];
+      if (timer_heartbeat[22] && ~timer_heartbeat22r)
+         freq_measure_reg <= 1'b1;
+      else
+         freq_measure_reg <= 1'b0;
+   end
 
 
    reg [24:0] clkgen_heartbeat;
@@ -549,31 +546,24 @@ module openadc_interface #(
       .debug2               (la_debug2),
       .la_debug             (la_debug)
    );
-   
-   reg triggered;
-   reg armed_and_ready_r;
+
+   reg triggered = 1'b0;
+   reg armed_and_ready_r = 1'b0;
+   reg trigger_adc_reg = 1'b0;
+   assign trigger_adc = trigger_adc_reg;
+
    // ADC trigger is simple except that we only want a single trigger generated:
    always @(posedge ADC_clk_sample) begin
-       if (reset) begin
-           triggered <= 1'b0;
-           trigger_adc <= 1'b0;
-           armed_and_ready_r <= 1'b0;
-       end
-       else begin
-           armed_and_ready_r <= armed_and_ready;
-
-           if (~triggered && adc_trigger_active && armed_and_ready_r)
-               trigger_adc <= trigger_adclevel[11]? ADC_data_tofifo > trigger_adclevel:
+       armed_and_ready_r <= armed_and_ready;
+       if (~triggered && adc_trigger_active && armed_and_ready_r)
+           trigger_adc_reg <= trigger_adclevel[11]? ADC_data_tofifo > trigger_adclevel:
                                                     ADC_data_tofifo < trigger_adclevel;
-           else
-               trigger_adc <= 1'b0;
-
-           if (trigger_adc)
-               triggered <= 1'b1;
-           else if (armed_and_ready && ~armed_and_ready_r)
-               triggered <= 1'b0;
-
-       end
+       else
+           trigger_adc_reg <= 1'b0;
+       if (trigger_adc_reg)
+           triggered <= 1'b1;
+       else if (armed_and_ready && ~armed_and_ready_r)
+           triggered <= 1'b0;
    end
 
    `ifdef ILA_ADC_TRIG
@@ -855,8 +845,7 @@ module openadc_interface #(
       .pTRIGGER_FIFO_DEPTH      (1024)
 `endif
    ) U_reg_openadc (
-      .reset_i                      (1'b0),
-      .reset_o                      (reset),
+      .reset_usb                    (reset),
       .clk_usb                      (clk_usb),
       .adc_sampleclk                (ADC_clk_sample),
       .reg_address                  (reg_address), 
@@ -923,7 +912,7 @@ module openadc_interface #(
    reg_openadc_adcfifo #(
       .pBYTECNT_SIZE    (pBYTECNT_SIZE)
    ) U_reg_openadc_adcfifo (
-      .reset_i                          (reset),
+      .reset_usb                        (reset),
       .clk_usb                          (clk_usb),
       .ui_clk                           (ui_clk),
       .reg_address                      (reg_address), 
@@ -1006,14 +995,8 @@ module openadc_interface #(
       .ADC_clk_sample       (ADC_clk_sample)
     );
 
-   reg [8:0] PWM_accumulator;
-   always @(posedge clk_usb) begin
-      if (reset)
-         PWM_accumulator <= 0;
-      else
-         PWM_accumulator <= PWM_accumulator[7:0] + PWM_incr;
-   end
-
+   reg [8:0] PWM_accumulator = 9'd0;
+   always @(posedge clk_usb) PWM_accumulator <= PWM_accumulator[7:0] + PWM_incr;
    assign amp_gain = PWM_accumulator[8];
 
 

@@ -25,7 +25,7 @@ Author: Jean-Pierre Thibault <jpthibault@newae.com>
 *************************************************************************/
 
 module ddr (
-    input wire          reset,
+    input wire          reset,  // TODO-later: minimize use of reset
 
     output wire         postddr_fifo_empty,
 

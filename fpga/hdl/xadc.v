@@ -26,7 +26,7 @@ Author: Jean-Pierre Thibault <jpthibault@newae.com>
 module xadc #(
    parameter pBYTECNT_SIZE = 7
 )(
-   input  wire         reset_i,
+   input  wire         reset_usb,
    input  wire         clk_usb,
    input  wire [7:0]   reg_address,  // Address of register
    input  wire [pBYTECNT_SIZE-1:0]  reg_bytecnt,  // Current byte count
@@ -40,10 +40,10 @@ module xadc #(
 
 ); 
 
-   reg  [6:0]   drp_addr;
-   reg          drp_den;
-   reg  [15:0]  drp_din;
-   reg          drp_dwe;
+   reg  [6:0]   drp_addr = 7'd0;
+   reg          drp_den = 1'b0;
+   reg  [15:0]  drp_din = 16'd0;
+   reg          drp_dwe = 1'b0;
    wire [15:0]  drp_dout;
    wire         drp_drdy;
 
@@ -61,8 +61,8 @@ module xadc #(
    assign reg_datao = reg_datao_reg;
 
    wire [4:0] xadc_stat;
-   reg  [4:0] xadc_stat_hold;
-   
+   reg  [4:0] xadc_stat_hold = 5'd0;
+
    assign xadc_stat[0] = ot_out;
    assign xadc_stat[1] = user_temp_alarm_out;
    assign xadc_stat[2] = vccint_alarm_out;
@@ -86,53 +86,42 @@ module xadc #(
 
    // alarms can be transient, so hold until cleared:
    always @(posedge clk_usb) begin
-      if (reset_i)
+      if (reg_write && (reg_address == `XADC_STAT))
          xadc_stat_hold <= 0;
       else begin
-         if (reg_write && (reg_address == `XADC_STAT))
-            xadc_stat_hold <= 0;
-         else begin
-            if (xadc_stat[0]) xadc_stat_hold[0] <= 1'b1;
-            if (xadc_stat[1]) xadc_stat_hold[1] <= 1'b1;
-            if (xadc_stat[2]) xadc_stat_hold[2] <= 1'b1;
-            if (xadc_stat[3]) xadc_stat_hold[3] <= 1'b1;
-            if (xadc_stat[4]) xadc_stat_hold[4] <= 1'b1;
-         end
+         if (xadc_stat[0]) xadc_stat_hold[0] <= 1'b1;
+         if (xadc_stat[1]) xadc_stat_hold[1] <= 1'b1;
+         if (xadc_stat[2]) xadc_stat_hold[2] <= 1'b1;
+         if (xadc_stat[3]) xadc_stat_hold[3] <= 1'b1;
+         if (xadc_stat[4]) xadc_stat_hold[4] <= 1'b1;
       end
    end
 
    always @(posedge clk_usb) begin
-      if (reset_i) begin
-         drp_dwe <= 1'b0;
-         drp_den <= 1'b0;
-      end
-      else begin
-         if (reg_write) begin
-            if (reg_address == `XADC_DRP_ADDR) begin
-               drp_addr <= reg_datai[6:0];
-               drp_den <= 1'b1;
-               // DRP write:
-               if (reg_datai[7])
-                  drp_dwe <= 1'b1;
-               // DRP read:
-               else
-                  drp_dwe <= 1'b0;
-            end
-
-            else begin
+      if (reg_write) begin
+         if (reg_address == `XADC_DRP_ADDR) begin
+            drp_addr <= reg_datai[6:0];
+            drp_den <= 1'b1;
+            // DRP write:
+            if (reg_datai[7])
+               drp_dwe <= 1'b1;
+            // DRP read:
+            else
                drp_dwe <= 1'b0;
-               drp_den <= 1'b0;
-               if (reg_address == `XADC_DRP_DATA)
-                  drp_din[reg_bytecnt*8 +: 8] <= reg_datai;
-            end
-
          end
 
          else begin
             drp_dwe <= 1'b0;
             drp_den <= 1'b0;
+            if (reg_address == `XADC_DRP_DATA)
+               drp_din[reg_bytecnt*8 +: 8] <= reg_datai;
          end
 
+      end
+
+      else begin
+         drp_dwe <= 1'b0;
+         drp_den <= 1'b0;
       end
    end
 
@@ -194,11 +183,11 @@ module xadc #(
           .m_axis_tid           (),                     // output wire [4 : 0] m_axis_tid
           .m_axis_aclk          (clk_usb),              // input wire m_axis_aclk
           .s_axis_aclk          (clk_usb),              // input wire s_axis_aclk
-          .m_axis_resetn        (~reset_i)              // input wire m_axis_resetn
+          .m_axis_resetn        (~reset_usb),           // input wire m_axis_resetn
       `else
           // needed if AXI interface is disabled:
           .dclk_in              (clk_usb),
-          .reset_in             (reset_i)
+          .reset_in             (reset_usb)
       `endif
         );
 

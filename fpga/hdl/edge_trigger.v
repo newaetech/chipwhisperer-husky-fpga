@@ -26,7 +26,7 @@ Author: Jean-Pierre Thibault <jpthibault@newae.com>
 module edge_trigger #(
     parameter pBYTECNT_SIZE = 7
 )(
-    input wire          reset,
+    input wire          reset, // TODO-NOW: connect appropriate reset
 
     input wire          trigger_in,
     input wire          adc_sampleclk,
@@ -46,12 +46,12 @@ module edge_trigger #(
     output wire [7:0]   debug
 );
 
-    reg [15:0] reg_edge_trigger_count;
-    reg [15:0] edge_counter;
+    reg [15:0] reg_edge_trigger_count = 16'd0;
+    reg [15:0] edge_counter = 16'd0;
     wire [1:0] trigger_in_r;
-    reg triggered;
-    reg triggered_r;
-    reg running_r;
+    reg triggered = 1'b0;
+    reg triggered_r = 1'b0;
+    reg running_r = 1'b0;
 
     // register reads:
     always @(*) begin
@@ -67,16 +67,11 @@ module edge_trigger #(
 
     // register writes:
     always @(posedge clk_usb) begin
-        if (reset) begin
-            reg_edge_trigger_count <= 0;
-        end 
-        else begin
-            if (reg_write) begin
-                case (reg_address)
-                    `EDGE_TRIGGER_COUNT: reg_edge_trigger_count[reg_bytecnt*8 +: 8] <= reg_datai;
-                    default: ;
-                endcase
-            end
+        if (reg_write) begin
+            case (reg_address)
+                `EDGE_TRIGGER_COUNT: reg_edge_trigger_count[reg_bytecnt*8 +: 8] <= reg_datai;
+                default: ;
+            endcase
         end
     end
 
@@ -91,24 +86,18 @@ module edge_trigger #(
     // trigger logic:
     wire running = active && armed_and_ready;
     always @(posedge adc_sampleclk) begin
-        if (reset) begin
-            edge_counter <= 0;
+        triggered_r <= triggered;
+        running_r <= running;
+        if (~running)
             triggered <= 1'b0;
-        end
         else begin
-            triggered_r <= triggered;
-            running_r <= running;
-            if (~running)
-                triggered <= 1'b0;
-            else begin
-                if (running & ~running_r)
-                    edge_counter <= 0;
-                else if (~triggered) begin
-                    if (trigger_in_r[1] != trigger_in_r[0]) begin
-                        edge_counter <= edge_counter + 1;
-                        if (edge_counter == reg_edge_trigger_count)
-                            triggered <= 1'b1;
-                    end
+            if (running & ~running_r)
+                edge_counter <= 0;
+            else if (~triggered) begin
+                if (trigger_in_r[1] != trigger_in_r[0]) begin
+                    edge_counter <= edge_counter + 1;
+                    if (edge_counter == reg_edge_trigger_count)
+                        triggered <= 1'b1;
                 end
             end
         end

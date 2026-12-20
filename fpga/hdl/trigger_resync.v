@@ -28,7 +28,6 @@ module trigger_resync #(
    parameter pNUM_GLITCH_WIDTH = 5,
    parameter pSYNC_STAGES = 2
 )(
-   input  wire                          reset,
    input  wire                          fsm_reset,
    input  wire                          clk_usb, // for debug only
    input  wire                          glitch_mmcm1_clk_out,
@@ -38,8 +37,8 @@ module trigger_resync #(
    input  wire [31:0]                   offset,
    input  wire [pNUM_GLITCH_WIDTH-1:0]  num_glitches,
    output reg                           exttrigger_resync,
-   output reg                           done,
-   output reg  [pNUM_GLITCH_WIDTH-1:0]  index,
+   output wire                          done,
+   output wire [pNUM_GLITCH_WIDTH-1:0]  index,
    output reg  [pNUM_GLITCH_WIDTH:0]    glitch_done_count,
    input  wire                          glitch_go, // caution: synchronous to negedge of MMCM1 clock
    input  wire                          easy_done_exit,
@@ -132,51 +131,48 @@ module trigger_resync #(
          exttrigger_resync <= 1'b0;
    end
 
+   reg done_reg = 1'b0;
+   reg index_reg = 0;
+
+   assign done = done_reg;
+   assign index = index_reg;
+
 
    always @(negedge glitch_mmcm1_clk_out) begin
-       if (reset) begin
-           state <= pS_IDLE;
-           done <= 1'b0;
-           index <= 0;
-       end
-       else begin
-           case (state)
-
-               pS_IDLE: begin
-                   index <= 0;
-                   done <= 1'b0;
-                   if (async_trigger && ~done) begin
-                       state <= pS_WAIT;
-                   end
-               end
-
-               pS_WAIT: begin
-                   if (glitch_condition) begin
-                       if (index < num_glitches) begin
-                           index <= index + 1;
-                           state <= pS_NEXT;
-                       end
-                       else begin
-                           state <= pS_DONE;
-                           index <= index + 1;
-                       end
-                   end
-               end
-
-               pS_NEXT: begin
+       case (state)
+           pS_IDLE: begin
+               index_reg <= 0;
+               done_reg <= 1'b0;
+               if (async_trigger && ~done_reg) begin
                    state <= pS_WAIT;
                end
+           end
 
-               pS_DONE: begin
-                   if ((~exttrig_r && ((glitch_done_count == (num_glitches+1)) || (easy_done_exit && (num_glitches == 0)))) || fsm_reset) begin
-                       state <= pS_IDLE;
-                       done <= 1'b1;
+           pS_WAIT: begin
+               if (glitch_condition) begin
+                   if (index_reg < num_glitches) begin
+                       index_reg <= index_reg + 1;
+                       state <= pS_NEXT;
+                   end
+                   else begin
+                       state <= pS_DONE;
+                       index_reg <= index_reg + 1;
                    end
                end
+           end
 
+           pS_NEXT: begin
+               state <= pS_WAIT;
+           end
 
-           endcase
-       end
+           pS_DONE: begin
+               if ((~exttrig_r && ((glitch_done_count == (num_glitches+1)) || (easy_done_exit && (num_glitches == 0)))) || fsm_reset) begin
+                   state <= pS_IDLE;
+                   done_reg <= 1'b1;
+               end
+           end
+
+       endcase
    end
 
 `ifdef ILA_TRIGGER_RESYNC

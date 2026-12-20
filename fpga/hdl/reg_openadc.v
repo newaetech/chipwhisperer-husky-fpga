@@ -6,7 +6,7 @@
 This file is part of the ChipWhisperer Project. See www.newae.com for more
 details, or the codebase at http://www.chipwhisperer.com
 
-Copyright (c) 2013-2021, NewAE Technology Inc. All rights reserved.
+Copyright (c) 2013-2026, NewAE Technology Inc. All rights reserved.
 Author: Colin O'Flynn <coflynn@newae.com>
 
   chipwhisperer is free software: you can redistribute it and/or modify
@@ -28,8 +28,7 @@ module reg_openadc #(
    parameter pTRIGGER_FIFO_WIDTH = 32,
    parameter pTRIGGER_FIFO_DEPTH = 512
 )(
-   input  wire         reset_i,
-   output wire         reset_o,
+   output wire         reset_usb,
    input  wire         clk_usb,
    input  wire         adc_sampleclk,
    input  wire [7:0]   reg_address,  // Address of register
@@ -54,7 +53,7 @@ module reg_openadc #(
    output wire         cmd_arm_usb,
    output wire         trigger_mode,
    output wire         trigger_wait,
-   output reg  [11:0]  trigger_adclevel,
+   output wire [11:0]  trigger_adclevel,
    output wire         trigger_now,
    output wire [31:0]  trigger_offset,
    input  wire [31:0]  trigger_length,
@@ -66,9 +65,9 @@ module reg_openadc #(
    input  wire [31:0]  pllclk_frequency,
 
    /* Interface to fifo/capture module */
-   output reg  [15:0] num_segments,
-   output reg  [19:0] segment_cycles,
-   output reg         segment_cycle_counter_en,
+   output wire [15:0] num_segments,
+   output wire [19:0] segment_cycles,
+   output wire        segment_cycle_counter_en,
 
    /* Additional ADC control lines */
    input  wire        clkblock_dcm_locked_i,
@@ -78,9 +77,9 @@ module reg_openadc #(
    output wire [31:0] total_stream_words,
    output wire [12:0] downsample_o,
    output wire        fifo_stream,
-   output reg  [2:0]  led_select,
-   output reg         no_clip_errors,
-   output reg         no_gain_errors,
+   output wire [2:0]  led_select,
+   output wire        no_clip_errors,
+   output wire        no_gain_errors,
 
    input  wire [23:0] max_samples_8b,
    input  wire [23:0] max_samples_12b,
@@ -92,44 +91,50 @@ module reg_openadc #(
 
    input  wire        extclk_change,
    output wire        extclk_monitor_disabled,
-   output reg [31:0]  extclk_limit,
-   output reg         O_disable_adc_error
+   output wire[31:0]  extclk_limit,
+   output wire        O_disable_adc_error
 );
 
-   wire reset;
-
    cdc_simple U_cdc_simple (
-       .reset          (reset),
+       .reset          (reset_usb),
        .clk            (adc_sampleclk),
        .data_in        (cmd_arm_usb),
        .data_out       (),
        .data_out_r     (cmd_arm_adc)
    );
 
-   reg reset_fromreg = 1'b0;
-   assign reset = reset_i | reset_fromreg;
-   assign reset_o = reset;
 
    //Register definitions
-   reg [7:0]  registers_gain;
-   reg [7:0]  registers_settings = 8'b0010_0100;
-   reg [63:0]  registers_echo;
-   reg [31:0] sam3u_wr_debug = 32'd0;
-   reg [15:0] registers_downsample;
-   reg [31:0] registers_advclocksettings;
+   reg  [7:0]  registers_gain = 8'd0;
+   reg  [7:0]  registers_settings = 8'b0010_0100; // default to trigger on rising edge
+   reg  [63:0] registers_echo = 64'h1234_5678_9abc_def0; // known value for sanity check
+   reg  [31:0] sam3u_wr_debug = 32'd0;
+   reg  [15:0] registers_downsample = 16'd0;
+   reg  [31:0] registers_advclocksettings = 32'h00000102;
+   reg  [95:0] registers_samples = 96'd0;
+   reg  [16:0] registers_presamples = 17'd0;
+   reg  [31:0] registers_offset = 32'd0;
+   reg  [31:0] extclk_limit_reg = 32'd9;  // corresponds to ~100 kHz tolerance
+   reg  [11:0] trigger_adclevel_reg = 12'd0;
+
+   reg         disable_adc_error_reg = 1'b0;
+   reg  [2:0]  led_select_reg = 3'd0;
+   reg         no_clip_errors_reg = 1'b0;
+   reg         no_gain_errors_reg = 1'b0;
+   reg [15:0]  num_segments_reg = 16'd1;
+   reg [19:0]  segment_cycles_reg = 20'd0;
+   reg         segment_cycle_counter_en_reg = 1'b0;
+
+
    wire [31:0] registers_advclocksettings_read;
    wire [31:0] registers_extclk_frequency;
    wire [31:0] registers_adcclk_frequency;
-   reg [95:0] registers_samples;
-   reg [16:0] registers_presamples;
-   reg [31:0] registers_offset;
    wire [47:0] version_data;
    wire [31:0] system_frequency = 32'd`SYSTEM_CLK;
    wire [31:0] buildtime;
 
-   reg  trigger_fifo_rd_usb;
-   reg  trigger_fifo_clear_usb;
-
+   reg  trigger_fifo_rd_usb = 1'b1; // TODO- why 1?
+   reg  trigger_fifo_clear_usb = 1'b0;
 
    assign version_data[47:16] = 32'b0;
    assign version_data[15:11] = 5'd`HW_TYPE;
@@ -178,6 +183,19 @@ module reg_openadc #(
    reg arm_adc_watch_reg = 1'b0;
    assign arm_adc_watch = arm_adc_watch_reg;
 
+   reg reset_reg = 1'b0;
+   assign reset_usb = reset_reg;
+   assign extclk_limit = extclk_limit_reg;
+   assign trigger_adclevel = trigger_adclevel_reg;
+   assign O_disable_adc_error = disable_adc_error_reg;
+   assign led_select = led_select_reg;
+   assign no_clip_errors = no_clip_errors_reg;
+   assign no_gain_errors = no_gain_errors_reg;
+   assign num_segments = num_segments_reg;
+   assign segment_cycles = segment_cycles_reg;
+   assign segment_cycle_counter_en = segment_cycle_counter_en_reg;
+
+
    always @(*) begin
           if (reg_read) begin
              case (reg_address)
@@ -216,75 +234,50 @@ module reg_openadc #(
    end
 
    always @(posedge clk_usb) begin
-      if (reset) begin
-         registers_gain <= 0;
-         registers_settings <= 8'b0010_0100; // default to trigger on rising edge
-         registers_echo <= 64'h1234_5678_9abc_def0; // known value for sanity check
-         registers_samples <= 0;
-         registers_presamples <= 0;
-         registers_offset <= 0;
-         registers_advclocksettings <= 32'h00000102;
-         registers_downsample <= 0;
-         num_segments <= 1;
-         segment_cycles <= 0;
-         segment_cycle_counter_en <= 0;
-         led_select <= 0;
-         no_clip_errors <= 0;
-         no_gain_errors <= 0;
-         O_disable_adc_error <= 0;
-         extclk_limit <= 32'd9; // corresponds to ~100 kHz tolerance
-         trigger_adclevel <= 12'd0;
-         trigger_fifo_clear_usb <= 1'b0;
-         trigger_fifo_rd_usb <= 1'b1;
-      end 
+      if (reg_write) begin
+          case (reg_address)
+             `GAIN_ADDR: registers_gain <= reg_datai;
+             `SETTINGS_ADDR: registers_settings <= reg_datai;
+             `ECHO_ADDR: registers_echo[reg_bytecnt*8 +: 8] <= reg_datai;
+             `DECIMATE_ADDR:  registers_downsample[reg_bytecnt*8 +: 8] <= reg_datai;
+             `SAMPLES_ADDR: registers_samples[reg_bytecnt*8 +: 8] <= reg_datai;
+             `PRESAMPLES_ADDR: registers_presamples[reg_bytecnt*8 +: 8] <= reg_datai;
+             `OFFSET_ADDR: registers_offset[reg_bytecnt*8 +: 8] <= reg_datai;
+             `ADVCLOCK_ADDR: registers_advclocksettings[reg_bytecnt*8 +: 8] <= reg_datai;
+             `NUM_SEGMENTS: num_segments_reg[reg_bytecnt*8 +: 8] <= reg_datai;
+             `SEGMENT_CYCLES: segment_cycles_reg[reg_bytecnt*8 +: 8] <= reg_datai;
+             `SEGMENT_CYCLE_COUNTER_EN: segment_cycle_counter_en_reg <= reg_datai[0];
+             `HUSKY_OADC_MISC: {led_select_reg, no_gain_errors_reg, no_clip_errors_reg} <= reg_datai[4:0];
+             `EXTCLK_MONITOR: extclk_limit_reg[reg_bytecnt*8 +: 8] <= reg_datai;
+             `ADC_TRIGGER_LEVEL: trigger_adclevel_reg[reg_bytecnt*8 +: 8] <= reg_datai;
+             `ADCFREQ_ADDR: disable_adc_error_reg <= reg_datai[0];
+             `CLOCK_DROP: arm_adc_watch_reg <= reg_datai[0];
+             default: ;
+          endcase
+      end
 
-      else begin
-          if (reg_write) begin
-             case (reg_address)
-                `GAIN_ADDR: registers_gain <= reg_datai;
-                `SETTINGS_ADDR: registers_settings <= reg_datai;
-                `ECHO_ADDR: registers_echo[reg_bytecnt*8 +: 8] <= reg_datai;
-                `DECIMATE_ADDR:  registers_downsample[reg_bytecnt*8 +: 8] <= reg_datai;
-                `SAMPLES_ADDR: registers_samples[reg_bytecnt*8 +: 8] <= reg_datai;
-                `PRESAMPLES_ADDR: registers_presamples[reg_bytecnt*8 +: 8] <= reg_datai;
-                `OFFSET_ADDR: registers_offset[reg_bytecnt*8 +: 8] <= reg_datai;
-                `ADVCLOCK_ADDR: registers_advclocksettings[reg_bytecnt*8 +: 8] <= reg_datai;
-                `NUM_SEGMENTS: num_segments[reg_bytecnt*8 +: 8] <= reg_datai;
-                `SEGMENT_CYCLES: segment_cycles[reg_bytecnt*8 +: 8] <= reg_datai;
-                `SEGMENT_CYCLE_COUNTER_EN: segment_cycle_counter_en <= reg_datai[0];
-                `HUSKY_OADC_MISC: {led_select, no_gain_errors, no_clip_errors} <= reg_datai[4:0];
-                `EXTCLK_MONITOR: extclk_limit[reg_bytecnt*8 +: 8] <= reg_datai;
-                `ADC_TRIGGER_LEVEL: trigger_adclevel[reg_bytecnt*8 +: 8] <= reg_datai;
-                `ADCFREQ_ADDR: O_disable_adc_error <= reg_datai[0];
-                `CLOCK_DROP: arm_adc_watch_reg <= reg_datai[0];
-                default: ;
-             endcase
-         end
+      // "special" registers:
+      if (reg_write && (reg_address == `NUM_TRIGGERS_STAT))
+          trigger_fifo_clear_usb <= 1'b1;
+      else
+          trigger_fifo_clear_usb <= 1'b0;
 
-         // "special" registers:
-         if (reg_write && (reg_address == `NUM_TRIGGERS_STAT))
-             trigger_fifo_clear_usb <= 1'b1;
-         else
-             trigger_fifo_clear_usb <= 1'b0;
+      if (reg_write && (reg_address == `NUM_TRIGGERS_DATA))
+          trigger_fifo_rd_usb <= 1'b1;
+      else
+          trigger_fifo_rd_usb <= 1'b0;
 
-         if (reg_write && (reg_address == `NUM_TRIGGERS_DATA))
-             trigger_fifo_rd_usb <= 1'b1;
-         else
-             trigger_fifo_rd_usb <= 1'b0;
-
-         if (reg_write) begin
-             sam3u_wr_debug[7:0] <= reg_address;
-             sam3u_wr_debug[15:8] <= reg_datai;
-             sam3u_wr_debug[31:16] <= sam3u_wr_debug[31:16] + 1;
-         end
-
+      if (reg_write) begin
+          sam3u_wr_debug[7:0] <= reg_address;
+          sam3u_wr_debug[15:8] <= reg_datai;
+          sam3u_wr_debug[31:16] <= sam3u_wr_debug[31:16] + 1;
       end
    end
 
    // it's handy to have a reset-only register, which doesn't get reset when you reset...
    always @(posedge clk_usb) begin
       if (reg_write && (reg_address == `SETTINGS_ADDR))
-         reset_fromreg <= reg_datai[0];
+         reset_reg <= reg_datai[0];
    end
 
 
@@ -301,11 +294,11 @@ module reg_openadc #(
 
    `ifdef ILA_REG
        ila_reg U_ila_usb (
-	      .clk            (clk_usb),      // input wire clk
-	      .probe0         (reset_fromreg),// input wire [0:0]  probe0  
-	      .probe1         (reset_o),      // input wire [0:0]  probe1 
-              .probe2         (new_reset),    // input wire [0:0]  probe2 
-	      .probe3         (registers_echo)// input wire [7:0]  probe3 
+	      .clk            (clk_usb),        // input wire clk
+	      .probe0         (reset_reg),      // input wire [0:0]  probe0  
+	      .probe1         (reset_usb),      // input wire [0:0]  probe1 
+              .probe2         (new_reset),      // input wire [0:0]  probe2 
+	      .probe3         (registers_echo)  // input wire [7:0]  probe3 
        );
    `endif
 
@@ -365,7 +358,7 @@ module reg_openadc #(
     end
 
     cdc_pulse U_trigger_fifo_clear_cdc (
-       .reset_i       (reset),
+       .reset_i       (reset_usb),
        .src_clk       (clk_usb),
        .src_pulse     (trigger_fifo_clear_usb),
        .dst_clk       (adc_sampleclk),
@@ -374,7 +367,7 @@ module reg_openadc #(
 
 
     cdc_pulse U_trigger_fifo_rd_cdc (
-       .reset_i       (reset),
+       .reset_i       (reset_usb),
        .src_clk       (clk_usb),
        .src_pulse     (trigger_fifo_rd_usb),
        .dst_clk       (adc_sampleclk),
@@ -392,7 +385,7 @@ module reg_openadc #(
         .pBRAM          (1)
     ) U_trigger_fifo (
         .clk            (adc_sampleclk),
-        .rst_n          (~reset),
+        .rst_n          (~reset_usb),
         .full_threshold_value (0),
         .empty_threshold_value (0),
         .wen            (trigger_fifo_wr),
@@ -411,7 +404,7 @@ module reg_openadc #(
 `else
     trigger_fifo U_trigger_fifo (
         .clk            (adc_sampleclk),
-        .rst            (reset),
+        .rst            (reset_usb),
         .din            (trigger_fifo_count),
         .wr_en          (trigger_fifo_wr),
         .rd_en          (trigger_fifo_rd || trigger_fifo_flush_filtered),
@@ -426,8 +419,8 @@ module reg_openadc #(
    ila_reset_reset U_ila_reset_reset (
       .clk            (clk_usb),
       .probe0         (registers_settings),     // 8
-      .probe1         (reset_fromreg),
-      .probe2         (reset_o)
+      .probe1         (reset_reg),
+      .probe2         (reset_usb)
 );
 `endif
 

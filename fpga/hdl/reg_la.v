@@ -26,7 +26,7 @@ Author: Jean-Pierre Thibault <jpthibault@newae.com>
 module reg_la #(
    parameter pBYTECNT_SIZE = 7
 )(
-   input  wire         reset,
+   input  wire         reset_usb,
    input  wire         clk_usb,
    input  wire [7:0]   reg_address,  // Address of register
    input  wire [pBYTECNT_SIZE-1:0]  reg_bytecnt,  // Current byte count
@@ -86,7 +86,7 @@ module reg_la #(
 
    output reg          fifo_wr,
    output reg  [17:0]  fifo_wr_data,
-   output reg          fifo_flush,
+   output wire         fifo_flush,
    input  wire         fifo_empty,
    output wire         fifo_clear_write_flags,
    output wire         fifo_clear_read_flags
@@ -108,17 +108,20 @@ module reg_la #(
     wire [6:0] capture_group_reg;
     wire [15:0] downsample;
 
-    reg observer_powerdown;
-    reg manual_capture;
-    reg reg_arm;
-    reg reg_enabled;
+    reg observer_powerdown = 1'b1;
+    reg manual_capture = 1'b0;
+    reg reg_arm = 1'b0;
+    reg reg_enabled = 1'b0;
 
     wire arm_r;
     wire arm_r2;
-    reg  armed;
+    reg  armed = 1'b0;
+
+    reg fifo_flush_reg = 1'b0;
+    assign fifo_flush = fifo_flush_reg;
 
     cdc_simple U_arm_cdc (
-        .reset          (reset),
+        .reset          (reset_usb),
         .clk            (observer_clk),
         .data_in        (reg_arm),
         .data_out       (arm_r),
@@ -177,7 +180,7 @@ module reg_la #(
    reg [31:0] frequency;
 
    cdc_pulse U_freq_measure (
-      .reset_i       (reset),
+      .reset_i       (reset_usb),
       .src_clk       (clk_usb),
       .src_pulse     (freq_measure),
       .dst_clk       (source_clk),
@@ -306,9 +309,9 @@ module reg_la #(
       .pDRP_DATA        (`LA_DRP_DATA),
       .pDRP_RESET       (`LA_DRP_RESET)
    ) U_cg_observer_drp (
-      .reset_i          (reset),
       .clk_usb          (clk_usb),
-      .selected         (1'b1),
+      .reset_i          (),
+      .selected         (),
       .reg_address      (reg_address), 
       .reg_bytecnt      (reg_bytecnt), 
       .reg_datao        (reg_datao_drp_observer), 
@@ -327,7 +330,7 @@ module reg_la #(
    wire capture_go_r;
    wire capture_go_r2;
    cdc_simple U_capture_go_cdc (
-       .reset          (reset),
+       .reset          (reset_usb),
        .clk            (observer_clk),
        .data_in        (capture_go_async),
        .data_out       (capture_go_r),
@@ -339,19 +342,19 @@ module reg_la #(
    wire capture_go = capture_go_r & ~capture_go_r2 & ~capturing & armed;
 
    // Do the capture.
-   reg [31:0] capture_count;
-   reg capturing;
-   reg capturing_r;
+   reg [31:0] capture_count = 32'd0;
+   reg capturing = 1'b0;
+   reg capturing_r = 1'b0;
    wire capturing_usb_pulse;
-   reg [1:0] capture0_reg;
-   reg [1:0] capture1_reg;
-   reg [1:0] capture2_reg;
-   reg [1:0] capture3_reg;
-   reg [1:0] capture4_reg;
-   reg [1:0] capture5_reg;
-   reg [1:0] capture6_reg;
-   reg [1:0] capture7_reg;
-   reg [1:0] capture8_reg;
+   reg [1:0] capture0_reg = 2'b00;
+   reg [1:0] capture1_reg = 2'b00;
+   reg [1:0] capture2_reg = 2'b00;
+   reg [1:0] capture3_reg = 2'b00;
+   reg [1:0] capture4_reg = 2'b00;
+   reg [1:0] capture5_reg = 2'b00;
+   reg [1:0] capture6_reg = 2'b00;
+   reg [1:0] capture7_reg = 2'b00;
+   reg [1:0] capture8_reg = 2'b00;
 
    reg capture0_source;
    reg capture1_source;
@@ -363,7 +366,7 @@ module reg_la #(
    reg capture7_source;
    reg capture8_source;
 
-   reg ticktock;
+   reg ticktock = 1'b0;
    reg [8:0] ramp_pattern = 9'd0;
 
    assign capture_start = capturing && ~capturing_r;
@@ -485,61 +488,42 @@ module reg_la #(
    always @ (posedge observer_clk) ramp_pattern <= ramp_pattern + 1;
 
    always @ (posedge observer_clk) begin
-      if (reset) begin
+      capturing_r <= capturing;
+      if (fifo_flush) begin
+          capturing <= 1'b0;
+          fifo_wr <= 1'b0;
+      end
+      else if (capture_go) begin
          capture_count <= 0;
-         capturing <= 1'b0;
-         capturing_r <= 1'b0;
-         capture0_reg <= 2'b0;
-         capture1_reg <= 2'b0;
-         capture2_reg <= 2'b0;
-         capture3_reg <= 2'b0;
-         capture4_reg <= 2'b0;
-         capture5_reg <= 2'b0;
-         capture6_reg <= 2'b0;
-         capture7_reg <= 2'b0;
-         capture8_reg <= 2'b0;
+         capturing <= 1'b1;
          ticktock <= 1'b0;
          fifo_wr <= 1'b0;
       end
 
-      else begin
-         capturing_r <= capturing;
-         if (fifo_flush) begin
-             capturing <= 1'b0;
-             fifo_wr <= 1'b0;
-         end
-         else if (capture_go) begin
-            capture_count <= 0;
-            capturing <= 1'b1;
-            ticktock <= 1'b0;
-            fifo_wr <= 1'b0;
-         end
+      else if (capturing && downsample_wr_en) begin
+         ticktock <= ~ticktock;
+         capture0_reg <= {capture0_reg[0], capture0_source};
+         capture1_reg <= {capture1_reg[0], capture1_source};
+         capture2_reg <= {capture2_reg[0], capture2_source};
+         capture3_reg <= {capture3_reg[0], capture3_source};
+         capture4_reg <= {capture4_reg[0], capture4_source};
+         capture5_reg <= {capture5_reg[0], capture5_source};
+         capture6_reg <= {capture6_reg[0], capture6_source};
+         capture7_reg <= {capture7_reg[0], capture7_source};
+         capture8_reg <= {capture8_reg[0], capture8_source};
 
-         else if (capturing && downsample_wr_en) begin
-            ticktock <= ~ticktock;
-            capture0_reg <= {capture0_reg[0], capture0_source};
-            capture1_reg <= {capture1_reg[0], capture1_source};
-            capture2_reg <= {capture2_reg[0], capture2_source};
-            capture3_reg <= {capture3_reg[0], capture3_source};
-            capture4_reg <= {capture4_reg[0], capture4_source};
-            capture5_reg <= {capture5_reg[0], capture5_source};
-            capture6_reg <= {capture6_reg[0], capture6_source};
-            capture7_reg <= {capture7_reg[0], capture7_source};
-            capture8_reg <= {capture8_reg[0], capture8_source};
-
-            if (ticktock)
-               fifo_wr <= 1'b1;
-            else
-               fifo_wr <= 1'b0;
-
-            capture_count <= capture_count + 1;
-            if (capture_count == capture_depth-1)
-               capturing <= 1'b0;
-         end
-
+         if (ticktock)
+            fifo_wr <= 1'b1;
          else
-             fifo_wr <= 1'b0;
+            fifo_wr <= 1'b0;
+
+         capture_count <= capture_count + 1;
+         if (capture_count == capture_depth-1)
+            capturing <= 1'b0;
       end
+
+      else
+          fifo_wr <= 1'b0;
    end
 
    always @(*) begin
@@ -634,14 +618,7 @@ module reg_la #(
    end
 
    always @(posedge clk_usb) begin
-      if (reset) begin
-         observer_powerdown <= 1;
-         manual_capture <= 0;
-         reg_arm <= 0;
-         reg_enabled <= 0;
-      end 
-
-      else if (reg_write) begin
+      if (reg_write) begin
          case (reg_address)
              `LA_ENABLED: begin
                  reg_enabled <= reg_datai[0];
@@ -662,30 +639,21 @@ module reg_la #(
 
    // Arm CDC:
    always @ (posedge observer_clk) begin
-      if (reset)
-         armed <= 0;
-      else begin
-         if (capturing)
-             armed <= 0;
-         else if (arm_r & ~arm_r2)
-             armed <= 1;
-      end
+      if (capturing)
+          armed <= 0;
+      else if (arm_r & ~arm_r2)
+          armed <= 1;
    end
 
    always @(posedge clk_usb) begin
-      if (reset) begin
-         fifo_flush <= 1'b0;
-      end
-      else begin
-         if (fifo_empty)
-            fifo_flush <= 1'b0;
-         else if (reg_arm & ~fifo_flush)
-            fifo_flush <= 1'b1;
-      end
+      if (fifo_empty)
+         fifo_flush_reg <= 1'b0;
+      else if (reg_arm & ~fifo_flush_reg)
+         fifo_flush_reg <= 1'b1;
    end
 
    cdc_pulse U_capture_done_pulse (
-      .reset_i       (reset),
+      .reset_i       (reset_usb),
       .src_clk       (observer_clk),
       .src_pulse     (capture_go),
       .dst_clk       (clk_usb),

@@ -29,9 +29,12 @@ module reg_mmcm_drp #(
    parameter pDRP_DATA = 1,
    parameter pDRP_RESET = 2
 )(
-   input  wire         reset_i,
    input  wire         clk_usb,
-   input  wire         selected,     // not really needed, just for compatibility with TraceWhisperer version of this module
+   // verilator lint_off UNUSED
+   // here for compatibility with TraceWhisperer version of this module:
+   input  wire         reset_i,
+   input  wire         selected,
+   // verilator lint_on UNUSED
    input  wire [7:0]   reg_address,  // Address of register
    input  wire [pBYTECNT_SIZE-1:0]  reg_bytecnt,  // Current byte count
    input  wire [7:0]   reg_datai,    // Data to write
@@ -39,12 +42,12 @@ module reg_mmcm_drp #(
    input  wire         reg_read,     // Read flag
    input  wire         reg_write,    // Write flag
 
-   output reg  [6:0]   drp_addr,
-   output reg          drp_den,
-   output reg  [15:0]  drp_din,
+   output wire [6:0]   drp_addr,
+   output wire         drp_den,
+   output wire [15:0]  drp_din,
    input  wire [15:0]  drp_dout,
-   output reg          drp_dwe,
-   output reg          drp_reset
+   output wire         drp_dwe,
+   output wire         drp_reset
 ); 
 
 
@@ -60,7 +63,7 @@ module reg_mmcm_drp #(
    always @(posedge clk_usb) drp_dout_reg <= drp_dout;
 
    always @(*) begin
-      if (reg_read && selected) begin
+      if (reg_read) begin
          case (reg_address)
            pDRP_ADDR: reg_datao_reg = {1'b0, drp_addr};
            pDRP_DATA: reg_datao_reg = drp_dout_reg[reg_bytecnt*8 +: 8];
@@ -71,41 +74,45 @@ module reg_mmcm_drp #(
          reg_datao_reg = 0;
    end  
 
+   reg drp_dwe_reg = 1'b0;
+   reg drp_den_reg = 1'b0;
+   reg drp_reset_reg= 1'b0;
+   reg [6:0] drp_addr_reg = 7'd0;
+   reg [15:0] drp_din_reg = 16'd0;
+
+   assign drp_dwe = drp_dwe_reg;
+   assign drp_den = drp_den_reg;
+   assign drp_reset = drp_reset_reg;
+   assign drp_addr = drp_addr_reg;
+   assign drp_din = drp_din_reg;
+
    always @(posedge clk_usb) begin
-      if (reset_i) begin
-         drp_dwe <= 1'b0;
-         drp_den <= 1'b0;
-         drp_reset <= 1'b0;
-      end
-      else begin
-         if (reg_write && selected) begin
-            if (reg_address == pDRP_ADDR) begin
-               drp_addr <= reg_datai[6:0];
-               drp_den <= 1'b1;
-               // DRP write:
-               if (reg_datai[7])
-                  drp_dwe <= 1'b1;
-               // DRP read:
-               else
-                  drp_dwe <= 1'b0;
-            end
-
-            else begin
-               drp_dwe <= 1'b0;
-               drp_den <= 1'b0;
-               if (reg_address == pDRP_DATA)
-                  drp_din[reg_bytecnt*8 +: 8] <= reg_datai;
-               else if (reg_address == pDRP_RESET)
-                  drp_reset <= reg_datai[0];
-            end
-
+      if (reg_write) begin
+         if (reg_address == pDRP_ADDR) begin
+            drp_addr_reg <= reg_datai[6:0];
+            drp_den_reg <= 1'b1;
+            // DRP write:
+            if (reg_datai[7])
+               drp_dwe_reg <= 1'b1;
+            // DRP read:
+            else
+               drp_dwe_reg <= 1'b0;
          end
 
          else begin
-            drp_dwe <= 1'b0;
-            drp_den <= 1'b0;
+            drp_dwe_reg <= 1'b0;
+            drp_den_reg <= 1'b0;
+            if (reg_address == pDRP_DATA)
+               drp_din_reg[reg_bytecnt*8 +: 8] <= reg_datai;
+            else if (reg_address == pDRP_RESET)
+               drp_reset_reg <= reg_datai[0];
          end
 
+      end
+
+      else begin
+         drp_dwe_reg <= 1'b0;
+         drp_den_reg <= 1'b0;
       end
    end
 

@@ -111,8 +111,8 @@ module esad #(
 
     reg  triggered = 1'b0;
     reg [15:0] num_triggers;
-    reg clear_status;
-    reg clear_status_r;
+    reg clear_status = 1'b0;
+    reg clear_status_r = 1'b0;
     wire clear_status_adc;
 
     reg refsamples_wr = 1'b0;
@@ -130,14 +130,14 @@ module esad #(
     wire [7:0] refen_dout;
 
 
-    reg always_armed;
-    reg emode;
-    reg multiple_triggers;
+    reg always_armed = 1'b0;
+    reg emode = 1'b0;
+    reg multiple_triggers = 1'b0;
     reg [pREF_SAMPLES*pBITS_PER_SAMPLE-1:0] refsamples;
     reg [pREF_SAMPLES-1:0] refen = {pREF_SAMPLES{1'b1}}; // all samples enabled by default
     reg [pNUM_COUNTERS-1:0] compare_en, compare_en_short, compare_en_extended, compare_en_r;
-    reg [pACTUAL_SAD_COUNTER_WIDTH-1:0] threshold;
-    reg [pBITS_PER_SAMPLE-1:0] interval_threshold;      // NOTE: pBITS_PER_SAMPLE is assumed to be <= 8
+    reg [pACTUAL_SAD_COUNTER_WIDTH-1:0] threshold = 0;
+    reg [pBITS_PER_SAMPLE-1:0] interval_threshold = 1;      // NOTE: pBITS_PER_SAMPLE is assumed to be <= 8
     wire [pACTUAL_SAD_COUNTER_WIDTH-2:0] half_threshold = threshold[pACTUAL_SAD_COUNTER_WIDTH-1:1];
     reg [pMASTER_COUNTER_WIDTH-1:0] master_counter;
     wire [pMASTER_COUNTER_WIDTH-2:0] master_counter_short = master_counter[pMASTER_COUNTER_WIDTH-2:0];
@@ -215,53 +215,43 @@ module esad #(
 
     // register writes:
     always @(posedge clk_usb) begin
-        if (reset) begin
-            threshold <= 0;
-            clear_status_r <= 0;
-            multiple_triggers <= 0;
-            always_armed <= 0;
-            emode <= 1'b0;
-            interval_threshold <= 1;
-        end 
-        else begin
-            clear_status_r <= clear_status;
-            if (reg_write) begin
-                case (reg_address)
-                    `SAD_TRIGGER_TIME: triggerer_init[reg_bytecnt*8 +: 8] <= reg_datai;
-                    `SAD_THRESHOLD: threshold[reg_bytecnt*8 +: 8] <= reg_datai;
-                    `SAD_INTERVAL_THRESHOLD: interval_threshold <= reg_datai;
-                    `SAD_CONTROL: begin
-                        emode <= reg_datai[2];
-                    `ifndef HIPERF
-                        multiple_triggers <= reg_datai[1];
-                    `endif
-                        always_armed <= reg_datai[0];
-                    end
+        clear_status_r <= clear_status;
+        if (reg_write) begin
+            case (reg_address)
+                `SAD_TRIGGER_TIME: triggerer_init[reg_bytecnt*8 +: 8] <= reg_datai;
+                `SAD_THRESHOLD: threshold[reg_bytecnt*8 +: 8] <= reg_datai;
+                `SAD_INTERVAL_THRESHOLD: interval_threshold <= reg_datai;
+                `SAD_CONTROL: begin
+                    emode <= reg_datai[2];
+                `ifndef HIPERF
+                    multiple_triggers <= reg_datai[1];
+                `endif
+                    always_armed <= reg_datai[0];
+                end
 
-                    default: ;
-                endcase
-                if (reg_address == `SAD_STATUS)
-                    clear_status <= 1'b1;
-                else
-                    clear_status <= 1'b0;
-            end
-
-            if (reg_write && (reg_address == `SAD_REFERENCE) && ~refsamples_wr)
-                refsamples_wr <= 1'b1;
+                default: ;
+            endcase
+            if (reg_address == `SAD_STATUS)
+                clear_status <= 1'b1;
             else
-                refsamples_wr <= 1'b0;
-
-            if (reg_write && (reg_address == `SAD_REFEN) && ~refen_wr)
-                refen_wr <= 1'b1;
-            else
-                refen_wr <= 1'b0;
-
-            if (reg_write && (reg_address == `SAD_CONTROL) && ~sad_control_write)
-                sad_control_write <= 1'b1;
-            else
-                sad_control_write <= 1'b0;
-
+                clear_status <= 1'b0;
         end
+
+        if (reg_write && (reg_address == `SAD_REFERENCE) && ~refsamples_wr)
+            refsamples_wr <= 1'b1;
+        else
+            refsamples_wr <= 1'b0;
+
+        if (reg_write && (reg_address == `SAD_REFEN) && ~refen_wr)
+            refen_wr <= 1'b1;
+        else
+            refen_wr <= 1'b0;
+
+        if (reg_write && (reg_address == `SAD_CONTROL) && ~sad_control_write)
+            sad_control_write <= 1'b1;
+        else
+            sad_control_write <= 1'b0;
+
     end
 
    cdc_pulse U_clear_status_cdc (

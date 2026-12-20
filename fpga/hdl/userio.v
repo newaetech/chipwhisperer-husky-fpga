@@ -271,9 +271,9 @@ module userio #(
       .pDRP_DATA        (`USERIO_DRP_DATA),
       .pDRP_RESET       (`USERIO_DRP_RESET)
    ) U_userio_drp (
-      .reset_i          (reset),
       .clk_usb          (usb_clk),
-      .selected         (1'b1),
+      .reset_i          (),
+      .selected         (),
       .reg_address      (reg_address), 
       .reg_bytecnt      (reg_bytecnt), 
       .reg_datao        (reg_datao_drp), 

@@ -38,7 +38,7 @@ module reg_clockglitch #(
    parameter pMAX_GLITCHES = 32,
    parameter pNUM_GLITCH_WIDTH = 5 // size as log2(pMAX_GLITCHES)
 )(
-   input  wire         reset,
+   input  wire         reset_usb,
    input  wire         clk_usb,
    input  wire [7:0]   reg_address,  // Address of register
    input  wire [pBYTECNT_SIZE-1:0]  reg_bytecnt,  // Current byte count
@@ -91,11 +91,11 @@ module reg_clockglitch #(
    //
 
 
-   reg [63:0]  clockglitch_settings_reg;
+   reg [63:0]  clockglitch_settings_reg = 0;
    wire [63:0] clockglitch_settings_read;
 
-   reg [32*pMAX_GLITCHES-1:0] clockglitch_offset_reg;
-   reg clockglitch_powerdown;
+   reg [32*pMAX_GLITCHES-1:0] clockglitch_offset_reg = 0;
+   reg clockglitch_powerdown = 1'b1;
 
    reg [7:0] reg_datao_reg;
    wire [7:0] reg_datao_cg;
@@ -156,10 +156,10 @@ module reg_clockglitch #(
    wire [2:0] glitch_type;
    wire [1:0] glitch_trigger_src;
    wire [12:0] max_glitches0;
-   reg  [13*(pMAX_GLITCHES-1)-1:0] max_glitches1toN_reg;
-   reg  [pNUM_GLITCH_WIDTH-1:0] num_glitches;
+   reg  [13*(pMAX_GLITCHES-1)-1:0] max_glitches1toN_reg = 0;
+   reg  [pNUM_GLITCH_WIDTH-1:0] num_glitches = 0;
    reg  fsm_reset;
-   reg  easy_done_exit;
+   reg  easy_done_exit = 1'b1;
    wire [1:0] trigger_resync_state;
    wire [pNUM_GLITCH_WIDTH:0] glitch_done_count;
    reg  [15:0] user_glitch_count;
@@ -233,7 +233,7 @@ module reg_clockglitch #(
    wire manual_pulse_mmcm1clock;
 
    cdc_pulse U_glitch_trigger_sourceclock_pulse (
-      .reset_i       (reset),
+      .reset_i       (reset_usb),
       .src_clk       (sourceclk),
       .src_pulse     (manual_pulse_sourceclock),
       .dst_clk       (~glitch_mmcm1_clk_out),
@@ -264,9 +264,7 @@ module reg_clockglitch #(
    assign ext_single_mode = (glitch_trigger_src == 2'b11);
 
    always @(negedge glitch_mmcm1_clk_out) begin
-      if (reset)
-         oneshot <= 1'b0;
-      else if (manual_pulse_mmcm1clock)
+      if (manual_pulse_mmcm1clock)
          oneshot <= 1'b1;
       else if (exttrigger_done)
          oneshot <= 1'b0;
@@ -334,16 +332,7 @@ module reg_clockglitch #(
    assign phase2_load  = clockglitch_settings_reg[17];
 
    always @(posedge clk_usb) begin
-      if (reset) begin
-         clockglitch_settings_reg <= 0;
-         clockglitch_offset_reg <= 0;
-         clockglitch_powerdown <= 1;
-         max_glitches1toN_reg <= 0;
-         num_glitches <= 0;
-         easy_done_exit <= 1;
-      end 
-
-      else if (clockglitch_settings_reg[16])
+      if (clockglitch_settings_reg[16])
          clockglitch_settings_reg[16] <= 0;
 
       else if (clockglitch_settings_reg[17])
@@ -373,7 +362,7 @@ module reg_clockglitch #(
    end
 
    cdc_pulse U_reset_user_glitch_count (
-      .reset_i       (reset),
+      .reset_i       (reset_usb),
       .src_clk       (clk_usb),
       .src_pulse     (reset_user_glitch_count && ~reset_user_glitch_count_r),
       .dst_clk       (~glitch_mmcm1_clk_out),
@@ -403,7 +392,6 @@ module reg_clockglitch #(
       .pMAX_GLITCHES        (pMAX_GLITCHES),
       .pNUM_GLITCH_WIDTH    (pNUM_GLITCH_WIDTH)
    ) resync(
-      .reset                (reset),
       .fsm_reset            (fsm_reset),
       .clk_usb              (clk_usb),
       .glitch_mmcm1_clk_out (glitch_mmcm1_clk_out),
@@ -430,7 +418,6 @@ module reg_clockglitch #(
     .pNUM_GLITCH_WIDTH      (pNUM_GLITCH_WIDTH)
  ) U_clockglitch (
     .source_clk             (sourceclk),
-    .reset                  (reset),
     .glitched_clk           (glitchclk),
     .glitch_trigger         (glitch_trigger),
     .all_max_glitches       (all_max_glitches),

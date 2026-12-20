@@ -37,7 +37,6 @@ module clockglitch_a7 #(
    parameter pNUM_GLITCH_WIDTH = 5,
    parameter pSYNC_STAGES = 2
 )(
-    input wire                          reset,
    // Source Clock
     input wire                          source_clk, // HS1 or pll_fpga_clk or clkgen
 
@@ -178,9 +177,9 @@ module clockglitch_a7 #(
 
 
    reg [12:0] glitch_len_cnt;
-   (* ASYNC_REG = "TRUE" *) reg[2:0] continuous_mode_pipe;
-   reg continuous_mode_r;
-   reg continuous_mode_r2;
+   (* ASYNC_REG = "TRUE" *) reg[2:0] continuous_mode_pipe = 3'd0;
+   reg continuous_mode_r = 1'b0;
+   reg continuous_mode_r2 = 1'b0;
 
    // Note: all the negedge's *could* be switched to posedge. Negedge was
    // required for the old CW-lite design and the initial CW-Husky, which used
@@ -192,15 +191,7 @@ module clockglitch_a7 #(
    // However this would change the meaning of the glitch parameters that
    // users have gotten used to.
    always @(negedge glitch_mmcm1_clk_out_buf) begin
-       if (reset) begin
-           continuous_mode_r2 <= 0;
-           continuous_mode_r <= 0;
-           continuous_mode_pipe <= 0;
-       end
-       else begin
-           {continuous_mode_r2, continuous_mode_r, continuous_mode_pipe} <= {continuous_mode_r, continuous_mode_pipe, continuous_mode};
-       end
-
+       {continuous_mode_r2, continuous_mode_r, continuous_mode_pipe} <= {continuous_mode_r, continuous_mode_pipe, continuous_mode};
    end
 
    reg glitch_go_source = 1'b0;
@@ -404,9 +395,9 @@ module clockglitch_a7 #(
       .pDRP_DATA        (`CG1_DRP_DATA),
       .pDRP_RESET       (`CG1_DRP_RESET)
    ) U_cg_mmcm1_drp (
-      .reset_i          (reset),
       .clk_usb          (clk_usb),
-      .selected         (1'b1),
+      .reset_i          (),
+      .selected         (),
       .reg_address      (reg_address), 
       .reg_bytecnt      (reg_bytecnt), 
       .reg_datao        (reg_datao_drp1), 
@@ -427,9 +418,9 @@ module clockglitch_a7 #(
       .pDRP_DATA        (`CG2_DRP_DATA),
       .pDRP_RESET       (`CG2_DRP_RESET)
    ) U_cg_mmcm2_drp (
-      .reset_i          (reset),
       .clk_usb          (clk_usb),
-      .selected         (1'b1),
+      .reset_i          (),
+      .selected         (),
       .reg_address      (reg_address), 
       .reg_bytecnt      (reg_bytecnt), 
       .reg_datao        (reg_datao_drp2), 
